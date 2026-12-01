@@ -1,6 +1,6 @@
 {
   "name": "postcss-autofluid",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "description": "Make Tailwind's responsive type and spacing fluid, after the fact. Drop-in, no new syntax.",
   "homepage": "https://danieledep.github.io/autofluid-docs/",
   "repository": {
