@@ -1,0 +1,12 @@
+@import "tailwindcss";
+
+/* A theme variable redefined per breakpoint is followed too. */
+@theme {
+  --spacing-section: 2rem;
+}
+@layer theme {
+  :root {
+    @variant md { --spacing-section: 4rem; }
+    @variant xl { --spacing-section: 7rem; }
+  }
+}

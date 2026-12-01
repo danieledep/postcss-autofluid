@@ -23,6 +23,8 @@ It reads your built CSS, so there is nothing to configure: custom breakpoints, a
 
 **[See it running →](https://danieledep.github.io/autofluid-site/)** Every size on that page is plain responsive Tailwind.
 
+[![Open in StackBlitz](https://developer.stackblitz.com/img/open_in_stackblitz.svg)](https://stackblitz.com/github/danieledep/postcss-autofluid/tree/main/examples/playground) Try it in your browser: a Vite + Tailwind 4 project with the plugin installed, in [`examples/playground`](examples/playground).
+
 ## Contents
 
 - [Install](#install)
