@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>postcss-autofluid playground</title>
+    <script type="module" src="/src/main.js"></script>
+  </head>
+  <body class="bg-stone-50 text-stone-900 antialiased">
+    <!-- Resize the preview: every size below is plain responsive Tailwind.
+         With postcss-autofluid it glides between breakpoints instead of jumping. -->
+    <div id="readout" class="sticky top-0 z-10 bg-stone-900 px-4 py-2 font-mono text-xs text-stone-100"></div>
+
+    <main class="mx-auto max-w-5xl px-4 md:px-8 xl:px-12">
+      <header class="py-section">
+        <p class="text-xs md:text-sm font-semibold uppercase tracking-wide text-teal-700">postcss-autofluid</p>
+        <h1 data-watch="fontSize" data-label="h1 font-size"
+            class="mt-2 md:mt-4 text-2xl md:text-4xl xl:text-6xl font-bold tracking-tight">
+          Fluid type, unchanged markup
+        </h1>
+        <p class="mt-3 md:mt-6 max-w-2xl text-base md:text-lg xl:text-xl text-stone-600">
+          This heading is <code class="rounded bg-stone-200 px-1">text-2xl md:text-4xl xl:text-6xl</code>.
+          Resize the preview: instead of jumping at <code>md</code> and <code>xl</code>, it scales smoothly between them.
+        </p>
+      </header>
+
+      <section data-watch="gap" data-label="grid gap"
+               class="grid gap-4 md:grid-cols-3 md:gap-6 xl:gap-10">
+        <article data-watch="padding" data-label="card padding"
+                 class="rounded-lg md:rounded-xl xl:rounded-2xl bg-white p-4 md:p-6 xl:p-10 shadow-sm">
+          <h2 class="text-lg md:text-xl xl:text-2xl font-semibold">Spacing</h2>
+          <p class="mt-2 md:mt-3 text-stone-600">Padding, gap and margins interpolate: <code>p-4 md:p-6 xl:p-10</code>.</p>
+        </article>
+        <article class="rounded-lg md:rounded-xl xl:rounded-2xl bg-white p-4 md:p-6 xl:p-10 shadow-sm">
+          <h2 class="text-lg md:text-xl xl:text-2xl font-semibold">Switches stay switches</h2>
+          <p class="mt-2 md:mt-3 text-stone-600">
+            <code>md:grid-cols-3</code> and <code>w-full md:w-1/2</code> still step, as in Tailwind.
+          </p>
+        </article>
+        <article class="rounded-lg md:rounded-xl xl:rounded-2xl bg-white p-4 md:p-6 xl:p-10 shadow-sm">
+          <h2 class="text-lg md:text-xl xl:text-2xl font-semibold">Escape hatch</h2>
+          <p class="mt-2 md:mt-3 text-stone-600">
+            Add <code>!</code> to keep one utility stepped: <code>md:mt-8!</code>.
+          </p>
+        </article>
+      </section>
+
+      <section class="py-section">
+        <h2 class="text-xl md:text-3xl font-bold">Theme variables</h2>
+        <p class="mt-2 md:mt-4 max-w-2xl text-stone-600">
+          The vertical padding here is <code>py-section</code>. <code>--spacing-section</code> is redefined at
+          <code>md</code> and <code>xl</code> in <code>src/style.css</code>, and the padding follows it fluidly.
+        </p>
+      </section>
+
+      <footer class="border-t border-stone-200 py-6 md:py-10 text-sm text-stone-500">
+        Needs a browser with CSS custom functions (Chromium 139+). Others get plain stepped Tailwind.
+        <a class="underline" href="https://github.com/danieledep/postcss-autofluid">Docs on GitHub</a>.
+      </footer>
+    </main>
+  </body>
+</html>
