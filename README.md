@@ -49,11 +49,24 @@ Every value still matches what you wrote at its breakpoint.
 
 ## What becomes fluid
 
-A property becomes fluid when it has a size at two or more breakpoints. By default the plugin covers margin, padding, inset, gap, scroll margin and padding, `space-*`, font size, line height, letter spacing, width and height with their min and max, `flex-basis` and border radius, in px, rem, em, ch, lh and similar units.
+A property becomes fluid on an element when it has a size at two or more breakpoints. By default this covers lengths in `px`, `rem`, `em`, `ch`, `lh`, `pt` and similar units on:
+
+- margin, padding, inset, gap, scroll margin and scroll padding, including logical sides (`ms-*`, `pe-*`) and `space-x-*` / `space-y-*`
+- font size, line height (unitless ratios too) and letter spacing
+- width and height with their min and max, and `flex-basis`
+- border radius
+
+Container variants (`@md:`) interpolate over the container's width, and theme variables redefined per breakpoint on `:root` interpolate too.
 
 ## What doesn't become fluid
 
-Everything else remains as before. That includes percentages, viewport and container units, border widths, transforms, opacity and font weight, because a responsive change there is usually a state switch, like `opacity-0 md:opacity-100`. You can turn any of them on with `include`. To keep a single utility stepped, mark it `!important` (`md:mt-8!`).
+- **Other units:** percentages, viewport and container units (`w-1/2`, `h-screen`)
+- **Other properties:** border widths, transforms, opacity, font weight, colors, display
+- **Keywords:** `auto`, `none`, `fit-content`. They act as walls, so the value steps there.
+- **State variants:** `hover:`, `focus:`, `first:` and similar
+- **Important utilities:** `md:mt-8!` keeps a single utility stepped
+
+Units and properties in the first two groups usually mark a state switch (`opacity-0 md:opacity-100`). Turn them on with `include`, or keep a fluid property stepped everywhere with `exclude`.
 
 ## Options
 
