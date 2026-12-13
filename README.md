@@ -34,6 +34,8 @@ mix.options({ postCss: [require('@tailwindcss/postcss'), require('postcss-autofl
 
 Requires Node 20+ and PostCSS 8.4+. Made for Tailwind 4; with Tailwind 3 or plain CSS, set `layers: null`.
 
+**Claude Code skill.** `/plugin marketplace add danieledep/postcss-autofluid`, then `/plugin install autofluid@postcss-autofluid`. It sets up the plugin and fixes the classes that don't scale well.
+
 ## How it works
 
 Each responsive class is a rule inside a `min-width` media query. The plugin leaves those rules alone and adds a copy of each one inside `@supports`. Each copy publishes its value as a custom property tagged with its breakpoint, and a shared CSS `@function` interpolates between the nearest values below and above the current viewport:

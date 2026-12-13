@@ -6,6 +6,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- A Claude Code skill in `skills/autofluid`, installable from this repo's
+  plugin marketplace. No change to the output.
+
 ## [0.5.5] - 2026-12-09
 
 ### Changed
