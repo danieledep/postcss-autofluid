@@ -2,6 +2,8 @@
 
 Responsive sizes scale smoothly between your breakpoints, with no changes to your markup.
 
+![The playground page shrinking from 1280px to 360px while its heading, gaps and padding scale smoothly](https://raw.githubusercontent.com/danieledep/postcss-autofluid/main/.github/autofluid-demo.gif)
+
 ```html
 <h1 class="text-2xl md:text-4xl xl:text-6xl">  <!-- 24px → 36px → 60px, smoothly -->
 ```
@@ -30,7 +32,7 @@ export default { plugins: { '@tailwindcss/postcss': {}, 'postcss-autofluid': {} 
 mix.options({ postCss: [require('@tailwindcss/postcss'), require('postcss-autofluid')] })
 ```
 
-Requires Node 20+ and PostCSS 8.4+.
+Requires Node 20+ and PostCSS 8.4+. Made for Tailwind 4; with Tailwind 3 or plain CSS, set `layers: null`.
 
 ## How it works
 
@@ -38,10 +40,34 @@ Each responsive class is a rule inside a `min-width` media query. The plugin lea
 
 ```css
 @supports (top: --fl()) {
-  @function --fl-mt() { result: --fl(var(--fl-mt-0), var(--fl-mt-48rem)); }
+  /* The shared interpolator; the suffix is a hash of the generated functions */
+  @function --fl_t8xlm(--v0, --v48rem) {
+    --lo: var(--v0);
+    --lo-w: 20rem;
+    --hi: var(--v48rem, var(--lo));
+    --hi-w: if(style(--v48rem): 48rem; else: 99999px);
+    @media (width >= 48rem) {
+      --lo: var(--v48rem, var(--v0));
+      --lo-w: if(style(--v48rem): 48rem; else: 20rem);
+      --hi: var(--lo);
+      --hi-w: 99999px;
+    }
+    result: clamp(min(var(--lo), var(--hi)),
+      calc(var(--lo) + (var(--hi) - var(--lo)) * ((100vw - var(--lo-w)) / (var(--hi-w) - var(--lo-w)))),
+      max(var(--lo), var(--hi)));
+  }
+  @function --fl_t8xlm-mt() { result: --fl_t8xlm(var(--fl-mt-0), var(--fl-mt-48rem)); }
 
-  .mt-6     { --fl-mt-0: 1.5rem; margin-top: --fl-mt() }
-  .md\:mt-8 { --fl-mt-48rem: 2rem }
+  @property --fl-mt-0 { syntax: "*"; inherits: false; }
+  @property --fl-mt-48rem { syntax: "*"; inherits: false; }
+
+  @layer utilities {
+    .mt-6     { --fl-mt-0: 1.5rem; margin-top: --fl_t8xlm-mt() }
+    .md\:mt-8 { --fl-mt-48rem: 2rem }
+    @media (width >= 48rem) {
+      .md\:mt-8 { margin-top: --fl_t8xlm-mt() }
+    }
+  }
 }
 ```
 
