@@ -6,6 +6,29 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.5] - 2026-12-09
+
+### Changed
+- `lib/values.js` no longer exports the unused `KEYWORD`, `parts` and
+  `slashed`. No change to the output.
+
+## [0.5.4] - 2026-12-02
+
+### Changed
+- The README is shorter, with fuller lists of what becomes fluid and what
+  doesn't. Only the package page changes.
+
+## [0.5.3] - 2026-12-01
+
+### Fixed
+- The npm homepage and the README's demo link point to
+  https://danieledep.github.io/autofluid-docs/.
+
+## [0.5.2] - 2026-12-01
+
+### Added
+- A StackBlitz playground in `examples/playground`, linked from the README.
+
 ## [0.5.1] - 2026-11-26
 
 ### Fixed
@@ -253,7 +276,11 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Initial release: responsive Tailwind utilities become fluid by appending
   twins that feed a shared `@function` interpolator inside `@supports`.
 
-[Unreleased]: https://github.com/danieledep/postcss-autofluid/compare/v0.5.1...HEAD
+[Unreleased]: https://github.com/danieledep/postcss-autofluid/compare/v0.5.5...HEAD
+[0.5.5]: https://github.com/danieledep/postcss-autofluid/compare/v0.5.4...v0.5.5
+[0.5.4]: https://github.com/danieledep/postcss-autofluid/compare/v0.5.3...v0.5.4
+[0.5.3]: https://github.com/danieledep/postcss-autofluid/compare/v0.5.2...v0.5.3
+[0.5.2]: https://github.com/danieledep/postcss-autofluid/compare/v0.5.1...v0.5.2
 [0.5.1]: https://github.com/danieledep/postcss-autofluid/compare/v0.5.0...v0.5.1
 [0.5.0]: https://github.com/danieledep/postcss-autofluid/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/danieledep/postcss-autofluid/compare/v0.3.0...v0.4.0
