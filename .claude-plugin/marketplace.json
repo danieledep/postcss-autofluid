@@ -1,0 +1,13 @@
+{
+  "name": "postcss-autofluid",
+  "owner": { "name": "danieledep" },
+  "plugins": [
+    {
+      "name": "autofluid",
+      "description": "Add postcss-autofluid to a Tailwind project and fix the classes that don't scale well.",
+      "source": "./",
+      "strict": false,
+      "skills": ["./skills/autofluid"]
+    }
+  ]
+}
