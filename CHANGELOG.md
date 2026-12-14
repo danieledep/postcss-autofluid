@@ -6,6 +6,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.5.6] - 2026-12-14
+
 ### Added
 - A Claude Code skill in `skills/autofluid`, installable from this repo's
   plugin marketplace. No change to the output.
@@ -280,7 +282,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Initial release: responsive Tailwind utilities become fluid by appending
   twins that feed a shared `@function` interpolator inside `@supports`.
 
-[Unreleased]: https://github.com/danieledep/postcss-autofluid/compare/v0.5.5...HEAD
+[Unreleased]: https://github.com/danieledep/postcss-autofluid/compare/v0.5.6...HEAD
+[0.5.6]: https://github.com/danieledep/postcss-autofluid/compare/v0.5.5...v0.5.6
 [0.5.5]: https://github.com/danieledep/postcss-autofluid/compare/v0.5.4...v0.5.5
 [0.5.4]: https://github.com/danieledep/postcss-autofluid/compare/v0.5.3...v0.5.4
 [0.5.3]: https://github.com/danieledep/postcss-autofluid/compare/v0.5.2...v0.5.3
