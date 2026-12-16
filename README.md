@@ -110,6 +110,6 @@ Units and properties in the first two groups usually mark a state switch (`opaci
 
 ## Browser support
 
-It's experimental and built on CSS `@function`, which only Chromium 139+ supports. Other browsers get your original stepped CSS.
+It's experimental and built on CSS `@function` and `if()`, which Chromium 139+ (Chrome, Edge) and Safari 27.3+ support. Other browsers, Firefox included, get your original stepped CSS.
 
 MIT

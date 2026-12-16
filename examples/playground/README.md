@@ -18,4 +18,4 @@ npm install
 npm run dev
 ```
 
-Fluid values need a browser with CSS custom functions (Chromium 139+). Other browsers get Tailwind's stepped values.
+Fluid values need a browser with CSS custom functions (Chromium 139+ or Safari 27.3+). Other browsers get Tailwind's stepped values.

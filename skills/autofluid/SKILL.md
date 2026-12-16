@@ -13,4 +13,4 @@ description: Use when adding postcss-autofluid to a Tailwind project, or when fi
    - **Want fluid but mixed families** (`p-6 md:pt-24`): use one family (`pt-6 md:pt-24`).
    - **Transforms and opacity step.** For a moving offset use `relative top-8 md:top-16`, not `translate-y-*`. For size use `size-*`/`w-*`, not `scale-*`. Opacity is a switch; leave it.
    - **Big value in a narrow new column** (a value that only fits at `lg`): add a stop, e.g. `md:text-4xl lg:text-5xl`.
-4. Check in Chrome at widths just below each breakpoint (e.g. 760px): no swollen gaps, no padding near 0, no overflow. Fluid sizing needs Chrome 139+; other browsers keep the stepped CSS.
+4. Check in Chrome at widths just below each breakpoint (e.g. 760px): no swollen gaps, no padding near 0, no overflow. Fluid sizing needs Chrome 139+ or Safari 27.3+; other browsers keep the stepped CSS.
