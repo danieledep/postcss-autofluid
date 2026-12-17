@@ -21,7 +21,7 @@
  * have won. The only difference is that the token is published without the
  * breakpoint media, so the band below can already interpolate towards it.
  *
- * Runtime: Chromium 139+ (`@function`, `if()`, typed calc arithmetic).
+ * Runtime: Chromium 139+ and Safari 27.3+ (`@function`, `if()`, typed calc arithmetic).
  * Everything is wrapped in `@supports`, so other browsers get Tailwind as-is.
  *
  *   lib/options.js       defaults, opt-in groups, validation

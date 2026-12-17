@@ -6,6 +6,10 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- The README, skill and playground list Safari 27.3+ next to Chromium 139+,
+  now that Safari ships `@function` and `if()`. No change to the output.
+
 ## [0.5.6] - 2026-12-14
 
 ### Added
