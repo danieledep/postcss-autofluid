@@ -17,6 +17,7 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   yours is changed or removed.
   Anything that reads a token by name (`--fl-mt-0`, `--fl-mt-48rem`) needs
   the new names: `--fl-mt`, `--fl-mt-next` and `--fl-mt-at`.
+- The skill no longer says that mixes such as `p-6 md:pt-24` step.
 - The README, skill and playground list Safari 27.3+ next to Chromium 139+,
   now that Safari ships `@function` and `if()`. No change to the output.
 

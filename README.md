@@ -88,6 +88,8 @@ A property becomes fluid on an element when it has a size at two or more breakpo
 - width and height with their min and max, and `flex-basis`
 - border radius
 
+Shorthands and longhands scale into each other: `p-4 md:px-8`, `pt-2 md:p-8`, `rounded-md md:rounded-t-xl`.
+
 Container variants (`@md:`) interpolate over the container's width, and theme variables redefined per breakpoint on `:root` interpolate too.
 
 ## What doesn't become fluid
