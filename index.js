@@ -63,7 +63,7 @@ function autofluid(options) {
     channel.endsWith('-num') && !fluidable.has(channel) ? `${name(channel.slice(0, -4))}-num` : name(channel)
   const own = (channel, suffix = '') => `--${prefix}-${slug(channel)}${suffix}`
   // The size now; the next one and the width it is reached at, on each axis;
-  // the size a responsive root variable gives this same rule further up.
+  // the size at one breakpoint, for the few that need a token of their own.
   const tokens = {
     now: (channel) => own(channel),
     next: (channel, axis) => own(channel, axis === 'cq' ? '-cq-next' : '-next'),
@@ -288,33 +288,31 @@ function autofluid(options) {
       const published = new Set()
       const copied = new Set()
       const additions = []
-      const marks = new Map()
-      const markOf = (node, channel) => {
-        if (!marks.has(node)) marks.set(node, new Map())
-        const known = marks.get(node)
-        return known.get(channel) ?? known.set(channel, {}).get(channel)
-      }
       const takes = ({ width, fluid }, { channel }) =>
         fluid.length > 0 && channels.has(channel) && (width === BASE || (top.get(`${channel} ${width.axis}`) ?? 0) > width.px)
 
-      // Breakpoints normally come after everything narrower. Tailwind's
-      // `.container` does not: its widths for every breakpoint sit before
-      // `max-w-4xl`, which therefore wins at all of them. Such a value is no
-      // next size for the rules that follow it. Its offer stays where it is
-      // made (`early`, with the first rule it loses to), and those rules
-      // clear it (`outranks`, by axis).
-      const early = new Map()
+      // Breakpoints normally come after everything narrower. Some do not:
+      // `.container` sets its widths for every breakpoint before `max-w-4xl`,
+      // `min-[900px]:` comes before `sm:`, and `dark:` after them all. The
+      // later rule wins at those breakpoints too, so their value is no next
+      // size for it, and it has to clear it. `made` lists every offer there
+      // will be, with the first rule it loses to (`until`, by position), and
+      // `outranks` what each rule has to clear.
+      const made = new Map()
       const outranks = new Map()
-      const wider = new Map()
+      const offerOf = (node, channel) => made.get(node)?.get(channel)
+      const byChannel = new Map()
+      let position = 0
       for (const entry of found) {
         const { width, decls } = entry
         for (const one of decls) {
           if (!takes(entry, one)) continue
+          position++
           for (const axis of width === BASE ? ['vw', 'cq'] : [width.axis]) {
-            for (const { px, mark } of wider.get(`${one.channel} ${axis}`) ?? []) {
-              if (px <= width.px) continue
-              if (!early.has(mark)) early.set(mark, one)
-              outranks.set(one, (outranks.get(one) ?? new Set()).add(axis))
+            for (const offer of byChannel.get(`${one.channel} ${axis}`) ?? []) {
+              if (offer.width.px <= width.px) continue
+              offer.until = Math.min(offer.until, position)
+              outranks.set(one, [...(outranks.get(one) ?? []), offer])
             }
           }
         }
@@ -322,10 +320,25 @@ function autofluid(options) {
         for (const { node, prop } of decls) {
           for (const channel of channelsOf.get(prop) ?? []) {
             const id = `${channel} ${width.axis}`
-            wider.set(id, [...(wider.get(id) ?? []), { px: width.px, mark: markOf(node, channel) }])
+            const offer = { width, until: Infinity, alone: false }
+            made.set(node, (made.get(node) ?? new Map()).set(channel, offer))
+            byChannel.set(id, [...(byChannel.get(id) ?? []), offer])
           }
         }
       }
+      // An offer that loses to a rule is written before it, and one that does
+      // not after it. Where the first is the nearer of the two, that order
+      // has the wrong one win on an element with both, so it gets a token for
+      // its own breakpoint, and the function finds the nearest.
+      const early = new Map()
+      for (const [id, offers] of byChannel) {
+        for (const offer of offers) {
+          offer.alone = offers.some(({ width, until }) => width.px > offer.width.px && until > offer.until)
+          if (offer.alone) early.set(id, (early.get(id) ?? new Map()).set(offer.width.key, offer.width))
+        }
+      }
+      const own = (channel, axis) => new Map([...(axis === 'vw' ? ahead.get(channel) ?? [] : []), ...(early.get(`${channel} ${axis}`) ?? [])])
+
       for (const { width, fluid, decls, rule } of found) {
         for (const entry of decls) {
           const { node, prop, value, vars, channel, steps } = entry
@@ -353,8 +366,10 @@ function autofluid(options) {
               if (own) copied.add(value)
             }
           }
-
-          for (const axis of outranks.get(entry) ?? []) nodes.push(decl(tokens.next(channel, axis), 'initial', source))
+          const beaten = (outranks.get(entry) ?? []).map((o) => (o.alone ? tokens.ahead(channel, o.width.key) : tokens.next(channel, o.width.axis)))
+          for (const token of new Set(beaten)) {
+            if (!nodes.some(({ prop }) => prop === token)) nodes.push(decl(token, 'initial', source))
+          }
 
           const both = speaks(channel, 'vw') && speaks(channel, 'cq')
           const suffix = both && width !== BASE ? `-${width.axis}` : ''
@@ -381,24 +396,33 @@ function autofluid(options) {
           for (const channel of channelsOf.get(entry.prop) ?? []) {
             if (!used.has(channel)) continue
             const { source } = entry.node
-            const further = [...(axis === 'vw' ? ahead.get(channel)?.values() ?? [] : [])].filter((step) => step.px >= width.px)
-            const nodes = []
-            if (channel === entry.channel) {
+            const value = () => {
               const [step] = entry.steps
               if (step) copied.add(entry.value)
-              nodes.push(decl(tokens.next(channel, axis), publish(entry, step?.vars ?? entry.vars, step?.text), source))
-              nodes.push(decl(tokens.at(channel, axis), width.raw, source))
-            } else {
-              // With both axes in play, a wall still says that the viewport
-              // is the one to follow.
-              const both = axis === 'vw' && speaks(channel, 'cq')
-              if (!both && !((top.get(`${channel} ${axis}`) ?? 0) >= width.px)) continue
-              nodes.push(decl(tokens.next(channel, axis), 'initial', source))
-              if (both) nodes.push(decl(tokens.at(channel, axis), width.raw, source))
+              return publish(entry, step?.vars ?? entry.vars, step?.text)
             }
-            for (const step of further) nodes.push(decl(tokens.ahead(channel, step.key), 'initial', source))
+            const nodes = []
+            const { alone, until } = offerOf(entry.node, channel)
+            if (alone) {
+              // A wall is a next size like the one now: the line is flat.
+              nodes.push(decl(tokens.ahead(channel, width.key), channel === entry.channel ? value() : `var(${tokens.now(channel)})`, source))
+            } else {
+              const further = [...own(channel, axis).values()].filter((step) => step.px >= width.px)
+              if (channel === entry.channel) {
+                nodes.push(decl(tokens.next(channel, axis), value(), source))
+                nodes.push(decl(tokens.at(channel, axis), width.raw, source))
+              } else {
+                // With both axes in play, a wall still says that the viewport
+                // is the one to follow.
+                const both = axis === 'vw' && speaks(channel, 'cq')
+                if (!both && !((top.get(`${channel} ${axis}`) ?? 0) >= width.px)) continue
+                nodes.push(decl(tokens.next(channel, axis), 'initial', source))
+                if (both) nodes.push(decl(tokens.at(channel, axis), width.raw, source))
+              }
+              for (const step of further) nodes.push(decl(tokens.ahead(channel, step.key), 'initial', source))
+            }
             for (const { prop } of nodes) published.add(prop)
-            offers.push({ width, conditions, selector: selectors.join(', '), nodes, source, rule, loses: early.get(markOf(entry.node, channel)) })
+            offers.push({ width, conditions, selector: selectors.join(', '), nodes, source, rule, until })
           }
         }
         for (const entry of decls) {
@@ -413,15 +437,13 @@ function autofluid(options) {
         channels: [...used.keys()].map((channel) => ({
           name: slug(channel),
           now: tokens.now(channel),
-          next: tokens.next(channel),
-          at: tokens.at(channel),
-          cqNext: tokens.next(channel, 'cq'),
-          cqAt: tokens.at(channel, 'cq'),
-          vw: speaks(channel, 'vw'),
-          cq: speaks(channel, 'cq'),
-          ahead: [...(ahead.get(channel)?.values() ?? [])]
-            .sort((a, b) => a.px - b.px)
-            .map(({ key, raw }) => ({ raw, token: tokens.ahead(channel, key) })),
+          ...Object.fromEntries(['vw', 'cq'].filter((axis) => speaks(channel, axis)).map((axis) => [axis, {
+            next: tokens.next(channel, axis),
+            at: tokens.at(channel, axis),
+            ahead: [...own(channel, axis).values()]
+              .sort((a, b) => a.px - b.px)
+              .map(({ key, raw }) => ({ raw, token: tokens.ahead(channel, key) })),
+          }])),
         })),
         minWidth, containerMinWidth, prefix, AtRule, decl,
       })
@@ -454,14 +476,13 @@ function autofluid(options) {
         if (parent.last?.type === 'rule' && parent.last.selector === selector) parent.last.append(nodes)
         else parent.append(new Rule({ selector, nodes, source }))
       }
+      // Those that lose to the same rule stay together, widest first like the
+      // others, after the last rule that makes one of them.
       const kept = new Map()
       for (const offer of offers) {
-        if (!offer.loses) write(supports, offer, offer.conditions.filter(isLayer))
-        else kept.set(offer.loses, [...(kept.get(offer.loses) ?? []), offer])
+        if (offer.until === Infinity) write(supports, offer, offer.conditions.filter(isLayer))
+        else kept.set(offer.until, [...(kept.get(offer.until) ?? []), offer])
       }
-
-      // Early ones that lose to the same rule stay together, widest first
-      // like the others, after the last rule that makes one of them.
       const order = new Map(found.map(({ rule }, i) => [rule, i]))
       for (const group of kept.values()) {
         const block = new AtRule({ name: 'supports', nodes: [] })

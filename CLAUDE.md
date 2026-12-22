@@ -60,14 +60,22 @@ assembles whatever co-occurs on an element.
 - Offers keep their rule's conditions and layer and trade only the breakpoint
   for its opposite. They live in the appendix with the functions.
 - The exception is an offer made *before* a rule for a narrower width: that
-  rule wins at the offer's breakpoint, so the offer is no next size for it.
-  Tailwind's `.container` is one case (all its widths precede `max-w-4xl`,
-  and up to 0.5.6 `container max-w-4xl` grew to 1536px), `dark:` after `md:`
-  another. Such an offer is
-  written next to its own rule instead of in the appendix (`early` in
-  `index.js`), and the rules that beat it clear it with `--fl-max-w-next:
-  initial`. It costs about 2 points of the
-  34% saved, on builds that have such rules.
+  rule wins at the offer's breakpoint too, so the offer is no next size for
+  it. `.container` is one case (all its widths precede `max-w-4xl`, and up to
+  0.5.6 `container max-w-4xl` grew to 1536px), `min-[900px]:` before `sm:`
+  another (Tailwind sorts px breakpoints before rem ones), `dark:` after them
+  all a third. Such an offer is written before the first rule it loses to
+  (`until` in `index.js`), and every rule that beats it clears it
+  (`outranks`).
+- Position then says two things, which offer is nearer and which rule wins,
+  and they can disagree: `min-[900px]:` must come before `sm:`, and after
+  `lg:`, which comes after `sm:`. An offer caught in that gets a token for its
+  own breakpoint (`alone`, `--fl-mt-900px`), read through the same bands as the
+  ahead tokens below. Ordering alone was tried first and had 900px skipped on
+  the way to `lg:`; only the random test in `test/browser.test.mjs` caught it,
+  since every value was still right at every breakpoint. A wall with a token of
+  its own is `var(--fl-mt)`: a line towards the size now is flat. All of this
+  takes the saving from 36% to 31%, on builds that have such rules.
 - One shared `@function --fl_<hash>(--now, --from, --next, --at)` for the math
   and one `--fl_<hash>-<name>()` per property. The hash is of the text of all
   of them, so stylesheets with the same functions share names and any others
@@ -253,7 +261,7 @@ assembles whatever co-occurs on an element.
   skips itself when `playwright` / `@tailwindcss/postcss` are absent, unless
   `BROWSER_TEST` is set. CI has a `browser` job that installs them and sets
   it. The browser test checks every group (`include: 'all'`) and the
-  defaults.
+  defaults, and random elements against a model of its own at every width.
 - Layout: `index.js` is the plugin (walk, channels, additions, offers);
   `lib/options.js` defaults and validation; `lib/values.js` value
   classification; `lib/context.js` selector and breakpoint reading;
@@ -392,6 +400,14 @@ with `min-[768px]:`) on one element and property; `minWidth` above the
 smallest breakpoint (wrong only below both widths); a two-value shorthand
 split into logical axes under a vertical writing mode (splitting into
 sides would stop `p-[1rem_2rem] md:py-8` from interpolating).
+
+A shorthand and its longhands are separate properties to the plugin, so a line
+never runs from one to the other: `p-4 md:px-8` steps at md, and `p-4 md:p-8
+md:pt-2` grows to 2rem on top and then drops to 0.5rem. Right at every
+breakpoint. The same goes for a size that ends (`w-64 md:max-lg:w-80
+xl:w-96`): from lg the element is back on the line from `w-64` to `xl:w-96`,
+where Tailwind shows 16rem. A range variant also clears offers for
+breakpoints above its own end, which can make its line aim one further.
 
 `max-md:p-xs` bends towards the variable's md value below md, though the
 class is off from md up: the ahead token is published under the rule's

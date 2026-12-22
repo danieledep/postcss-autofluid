@@ -492,3 +492,81 @@ for (const optimize of [false, true]) test(`a value is not pulled towards a brea
     await browser.close()
   }
 })
+
+/**
+ * Random elements against a model written apart from the plugin: at any
+ * width, the value now belongs to the rule that wins in plain Tailwind, the
+ * next one to the nearest breakpoint above whose own rule wins there, and
+ * the size is on the straight line between them. px breakpoints sort before
+ * rem ones in Tailwind's output, and `dark:` after all, so these are out of
+ * order on purpose.
+ */
+const AXES = {
+  viewport: { '': 320, sm: 640, md: 768, lg: 1024, xl: 1280, 'min-[900px]': 900, 'min-[1111px]': 1111, dark: 320, 'dark:lg': 1024 },
+  container: { '': 320, '@sm': 384, '@md': 448, '@lg': 512, '@2xl': 672, '@4xl': 896, '@min-[500px]': 500, '@min-[611px]': 611, dark: 320 },
+}
+const SIZES = {
+  mt: ['marginTop', -40, 160, 'auto'], pt: ['paddingTop', 0, 160], w: ['width', 20, 400, 'full'], text: ['fontSize', 8, 90],
+  rounded: ['borderTopLeftRadius', 0, 60, 'full'], 'gap-y': ['rowGap', 1, 90], tracking: ['letterSpacing', 1, 9],
+}
+
+for (const optimize of [false, true]) for (const [axis, starts] of Object.entries(AXES)) test(`random sizes sit on the line at every width of the ${axis} (${optimize ? 'optimized' : 'dev'} output)`, { skip: !(playwright && tailwind) && !process.env.BROWSER_TEST && 'playwright or @tailwindcss/postcss not installed' }, async () => {
+  let seed = 7
+  const random = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff
+  const between = (lo, hi) => lo + Math.floor(random() * (hi - lo + 1))
+  const base = (variant) => variant === '' || variant === 'dark'
+
+  const elements = Array.from({ length: 250 }, (_, i) => {
+    const [name, [prop, lo, hi, keyword]] = Object.entries(SIZES)[i % Object.keys(SIZES).length]
+    const says = Object.keys(starts).filter((variant) => random() < (variant === '' ? 0.85 : 0.35)).map((variant) => {
+      const fixed = keyword && random() < 0.12
+      const px = fixed ? null : between(lo, hi)
+      const value = fixed ? keyword : random() < 0.3 ? `[${px / 16}rem]` : `[${px}px]`
+      return { cls: `${variant && variant + ':'}${name}-${value}`, from: starts[variant], base: base(variant), px }
+    })
+    return { prop, says: says.sort((a, b) => a.from - b.from) }
+  })
+  const classes = elements.flatMap(({ says }) => says.map(({ cls }) => cls))
+  const source = `@import "tailwindcss" source(none); @source inline("${classes.join(' ')}"); @custom-variant dark (&:where(.dark, .dark *));`
+  const plain = (await postcss([tailwind.default({ optimize })]).process(source, { from: 'app.css' })).css
+  const fluid = (await postcss([autofluid()]).process(plain, { from: undefined })).css
+
+  const order = new Map()
+  postcss.parse(plain).walkRules((rule) => {
+    for (const selector of rule.selectors) {
+      const name = selector.replace(/:where\((?:[^()]|\([^()]*\))*\)$/, '').slice(1)
+      order.set(name.replace(/\\([0-9a-f]{1,6}) /gi, (_, hex) => String.fromCodePoint(parseInt(hex, 16))).replace(/\\(.)/g, '$1'), order.size)
+    }
+  })
+  for (const cls of classes) assert.ok(order.has(cls), cls)
+  const winner = (says, width) => says.filter((say) => say.base || say.from <= width).sort((a, b) => order.get(a.cls) - order.get(b.cls)).at(-1)
+  const expected = (says, width) => {
+    const now = winner(says, width)
+    if (!now || now.px === null) return null
+    const next = says.find((say) => !say.base && say.from > width && winner(says, say.from) === say)
+    if (!next || next.px === null) return now.px
+    return now.px + (next.px - now.px) * Math.max(0, (width - now.from) / (next.from - now.from))
+  }
+
+  const browser = await launch()
+  try {
+    const page = await browser.newPage()
+    await page.setContent(`<!doctype html><style>${fluid}</style><body class="dark" style="margin: 0; ${axis === 'container' ? 'container-type: inline-size' : ''}">` +
+      elements.map(({ says }) => `<div class="${says.map(({ cls }) => cls).join(' ')}">x</div>`).join(''))
+    const edges = [...new Set(Object.values(starts))].flatMap((width) => [width - 1, width, width + 1])
+    let checked = 0
+    for (const width of [...edges, ...Array.from({ length: 12 }, () => between(330, 1400))]) {
+      await page.setViewportSize({ width, height: 400 })
+      const got = await page.evaluate((props) => [...document.querySelectorAll('body > div')].map((el, i) => getComputedStyle(el)[props[i]]), elements.map(({ prop }) => prop))
+      elements.forEach(({ prop, says }, i) => {
+        const px = expected(says, width)
+        if (px === null) return
+        checked++
+        assert.ok(Math.abs(parseFloat(got[i]) - px) < 0.05, `${prop} at ${width}px: ${got[i]}, not ${px.toFixed(2)}px, for ${says.map(({ cls }) => cls).join(' ')}`)
+      })
+    }
+    assert.ok(checked > 5000, `${checked} sizes checked`)
+  } finally {
+    await browser.close()
+  }
+})

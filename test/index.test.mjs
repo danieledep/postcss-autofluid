@@ -336,7 +336,9 @@ for (const [shape, css] of Object.entries(container)) {
     assert.ok(own.index(made[1]) < own.nodes.findIndex((n) => n.selector === '.max-w-4xl'))
     assert.doesNotMatch(out.slice(out.lastIndexOf('@supports (top: ')), /container/)
     // and those clear them
-    assert.deepEqual(now(out, '.max-w-4xl'), ['--fl-max-w: 56rem', '--fl-max-w-next: initial'])
+    assert.deepEqual(now(out, '.max-w-4xl'), ['--fl-max-w: 56rem', '--fl-max-w-40rem: initial', '--fl-max-w-next: initial'])
+    // 40rem is nearer than `md:`, which comes later, so it has a token of its own
+    assert.deepEqual(now(out, '.container').length > 0 && published(out).includes('--fl-max-w-40rem: 40rem'), true)
     assert.deepEqual(next(out, '.md\\:max-w-sm'), ['--fl-max-w-next: 24rem'])
   })
 }
@@ -374,7 +376,7 @@ const equivalent = async (css, opts) => {
 
 test('reads a breakpoint nested inside its rule, not just above it', async () => {
   const out = await run(
-    `.md\\:mt-8 { @media (width >= 48rem) { margin-top: 2rem } } .mt-6 { margin-top: 1.5rem } @media (width >= 64rem) { .lg\\:mt-9 { margin-top: 3rem } }`,
+    `.mt-6 { margin-top: 1.5rem } .md\\:mt-8 { @media (width >= 48rem) { margin-top: 2rem } } @media (width >= 64rem) { .lg\\:mt-9 { margin-top: 3rem } }`,
   )
   assert.deepEqual(offers(out, '.md\\:mt-8'), ['@media (width < 48rem) | --fl-mt-next: 2rem; --fl-mt-at: 48rem'])
   // the additions stay inside the nested query, next to the declaration
