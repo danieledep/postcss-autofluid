@@ -456,3 +456,39 @@ for (const optimize of [false, true]) test(`sr-only is a switch and steps like T
     await browser.close()
   }
 })
+
+// A rule that comes after a wider breakpoint wins there too. `.container`
+// sets a width at every breakpoint, all of them before any `max-w-*`, and
+// `dark:` sorts after the breakpoints.
+const lateCases = {
+  alone: 'container', capped: 'container max-w-4xl', small: 'container md:max-w-sm', both: 'container max-w-4xl lg:max-w-6xl', without: 'max-w-4xl lg:max-w-6xl',
+  dark: 'max-w-sm md:max-w-md dark:max-w-xl', darkmd: 'max-w-sm md:max-w-md dark:max-w-xl dark:lg:max-w-2xl',
+}
+
+for (const optimize of [false, true]) test(`a value is not pulled towards a breakpoint it wins at (${optimize ? 'optimized' : 'dev'} output)`, { skip: !(playwright && tailwind) && !process.env.BROWSER_TEST && 'playwright or @tailwindcss/postcss not installed' }, async () => {
+  const source = `@import "tailwindcss" source(none); @source inline("${Object.values(lateCases).join(' ')}"); @custom-variant dark (&:where(.dark, .dark *));`
+  const plain = (await postcss([tailwind.default({ optimize })]).process(source, { from: 'app.css' })).css
+  const fluid = (await postcss([autofluid()]).process(plain, { from: undefined })).css
+
+  const browser = await launch()
+  try {
+    const page = await browser.newPage()
+    const at = async (width, css) => {
+      await page.setViewportSize({ width, height: 400 })
+      await page.setContent(`<!doctype html><style>${css}</style><body class="dark">${Object.entries(lateCases).map(([id, cls]) => `<div id="${id}" class="${cls}">x</div>`).join('')}`)
+      return page.evaluate(() => Object.fromEntries([...document.querySelectorAll('div')].map((el) => [el.id, getComputedStyle(el).maxWidth])))
+    }
+    for (const width of [320, 1536, 1700]) assert.deepEqual(await at(width, fluid), await at(width, plain), `at ${width}px`)
+    for (const width of [500, 700, 900, 1100, 1300]) {
+      const fl = await at(width, fluid)
+      assert.equal(fl.capped, '896px', `at ${width}px`)
+      if (width >= 768) assert.equal(fl.small, '384px', `at ${width}px`)
+      assert.equal(fl.both, fl.without, `at ${width}px`)
+      if (width >= 640) assert.equal(fl.alone, `${width}px`) // 40rem at 640px, 80rem at 1280px, on to 96rem
+      assert.equal(fl.dark, '576px', `at ${width}px`)
+    }
+    assert.equal((await at(672, fluid)).darkmd, '624px') // straight to lg: 576px at 320px → 672px at 1024px
+  } finally {
+    await browser.close()
+  }
+})

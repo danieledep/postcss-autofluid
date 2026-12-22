@@ -7,8 +7,20 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- The generated CSS is about a third smaller: on five real builds it adds 34%
+  less after gzip. Fluid values are now written inside the existing rules,
+  next to the declaration they follow, instead of in an appended copy of each rule, and
+  an element carries only its size now and the next one up instead of a
+  token per breakpoint. No declaration of yours is changed or removed.
+  Anything that reads a token by name (`--fl-mt-0`, `--fl-mt-48rem`) needs
+  the new names: `--fl-mt`, `--fl-mt-next` and `--fl-mt-at`.
 - The README, skill and playground list Safari 27.3+ next to Chromium 139+,
   now that Safari ships `@function` and `if()`. No change to the output.
+
+### Fixed
+- A size is no longer pulled towards a wider breakpoint that it wins over in
+  your CSS. `container max-w-4xl` grew to 96rem and is 56rem at every width
+  again, and `md:mt-8 dark:mt-10` stays `mt-10` in dark mode.
 
 ## [0.5.6] - 2026-12-14
 

@@ -10,10 +10,8 @@ const { DEFAULT_PROPERTIES, GROUPS } = options
 
 const flat = (css) => css.replace(/\s+/g, ' ').replace(/;? \}/g, '; }')
 const unhash = (css) => css.replace(/--([a-z][a-z0-9-]*?)_[0-9a-z]{5}\b/g, '--$1')
-const appendix = async (css, opts) => {
-  const out = unhash((await postcss([autofluid({ layers: null, ...opts })]).process(css, { from: undefined })).css)
-  return flat(out.slice(out.indexOf('@supports')))
-}
+const run = async (css, opts) =>
+  flat(unhash((await postcss([autofluid({ layers: null, ...opts })]).process(css, { from: undefined })).css))
 
 const every = [...DEFAULT_PROPERTIES, ...Object.values(GROUPS).flatMap((group) => group.properties ?? [])]
 
@@ -53,28 +51,26 @@ test('names follow Tailwind, with CSS initials for type', () => {
   for (const [prop, short] of Object.entries(expected)) assert.equal(name(prop), short, prop)
 })
 
-test('tokens, wrappers and registrations all carry the short name', async () => {
-  const out = await appendix(`.mt-6 { margin-top: 1.5rem } .text-sm { font-size: 0.875rem; line-height: 1.4 } .leading-6 { line-height: 1.5rem }
+test('tokens, functions and registrations all carry the short name', async () => {
+  const out = await run(`.mt-6 { margin-top: 1.5rem } .text-sm { font-size: 0.875rem; line-height: 1.4 } .leading-6 { line-height: 1.5rem }
     @media (width >= 48rem) { .md\\:mt-8 { margin-top: 2rem } .md\\:text-xl { font-size: 1.25rem; line-height: 1.6 } .md\\:leading-8 { line-height: 2rem } }`)
-  assert.ok(out.includes('.mt-6 { --fl-mt-0: 1.5rem; margin-top: --fl-mt(); }'))
-  // md is a wall between the two line-height families, so every wrapper has a stop to pass; only theirs is real
-  assert.ok(out.includes('@function --fl-mt() { result: --fl(var(--fl-mt-0), var(--fl-mt-48rem), var(--fl-0)); }'))
-  assert.ok(out.includes('@function --fl-lh() { result: --fl(var(--fl-lh-0), var(--fl-lh-48rem), var(--fl-lh-48rem-stop)); }'))
-  assert.ok(out.includes('@property --fl-mt-48rem { syntax: "*"; inherits: false; }'))
+  assert.ok(out.includes('.mt-6 { margin-top: 1.5rem; --fl-mt: 1.5rem; margin-top: --fl-mt(); }'))
+  assert.ok(out.includes('@function --fl-mt(--start: 20rem) { result: --fl(var(--fl-mt), var(--start), var(--fl-mt-next), var(--fl-mt-at)); }'))
+  for (const token of ['mt', 'mt-next', 'mt-at']) assert.ok(out.includes(`@property --fl-${token} { syntax: "*"; inherits: false; }`), token)
   // a length and a number on one property: two families, `lh` and `lh-num`
-  assert.ok(out.includes('.text-sm { --fl-fs-0: 0.875rem; --fl-lh-num-0: 1.4; font-size: --fl-fs(); line-height: --fl-lh-num(); }'))
-  assert.ok(out.includes('.leading-6 { --fl-lh-0: 1.5rem; line-height: --fl-lh(); }'))
+  assert.ok(out.includes('.text-sm { font-size: 0.875rem; --fl-fs: 0.875rem; font-size: --fl-fs(); line-height: 1.4; --fl-lh-num: 1.4; line-height: --fl-lh-num(); }'))
+  assert.ok(out.includes('.leading-6 { line-height: 1.5rem; --fl-lh: 1.5rem; line-height: --fl-lh(); }'))
   // the property itself is never renamed
   assert.doesNotMatch(out, /--fl-(margin-top|font-size|line-height)/)
 })
 
 test('a property outside the table keeps its own name', async () => {
-  const out = await appendix(
+  const out = await run(
     `.indent-4 { text-indent: 1rem } .mt-6 { margin-top: 1.5rem } @media (width >= 48rem) { .md\\:indent-8 { text-indent: 2rem } .md\\:mt-8 { margin-top: 2rem } }`,
     { properties: ['text-indent', 'margin-top'] },
   )
-  assert.ok(out.includes('.indent-4 { --fl-text-indent-0: 1rem; text-indent: --fl-text-indent(); }'))
-  assert.ok(out.includes('.mt-6 { --fl-mt-0: 1.5rem; margin-top: --fl-mt(); }'))
+  assert.ok(out.includes('.indent-4 { text-indent: 1rem; --fl-text-indent: 1rem; text-indent: --fl-text-indent(); }'))
+  assert.ok(out.includes('.mt-6 { margin-top: 1.5rem; --fl-mt: 1.5rem; margin-top: --fl-mt(); }'))
 })
 
 test('a short name gives way to a property that is really called that', async () => {
@@ -82,43 +78,25 @@ test('a short name gives way to a property that is really called that', async ()
   const name = namer(new Set(['width', '--w', 'border', 'border-width']))
   assert.deepEqual(['width', '--w', 'border', 'border-width'].map(name), ['width', 'w', 'border', 'border-width'])
 
-  const out = await appendix(
+  const out = await run(
     `.w-4 { width: 1rem } .box { --w: 1rem } @media (width >= 48rem) { .md\\:w-8 { width: 2rem } .md\\:box { --w: 3rem } }`,
     { properties: ['width', '--w'] },
   )
-  assert.ok(out.includes('.w-4 { --fl-width-0: 1rem; width: --fl-width(); }'))
-  assert.ok(out.includes('.box { --fl-w-0: 1rem; --w: --fl-w(); }'))
-  assert.ok(out.includes('.md\\:w-8 { --fl-width-48rem: 2rem; }'))
-  assert.ok(out.includes('.md\\:box { --fl-w-48rem: 3rem; }'))
+  assert.ok(out.includes('.w-4 { width: 1rem; --fl-width: 1rem; width: --fl-width(); }'))
+  assert.match(out, /\.box \{ --w: 1rem ?; --fl-w: 1rem; @supports \(top: --fl\(\)\) \{ --w: --fl-w\(\)/)
+  assert.ok(out.includes('.md\\:w-8 { --fl-width-next: 2rem; --fl-width-at: 48rem; }'))
+  assert.ok(out.includes('.md\\:box { --fl-w-next: 3rem; --fl-w-at: 48rem; }'))
 })
 
-test('a wrapper names only the tokens some rule publishes', async () => {
-  // margin-top speaks at the base, md and xl; padding at the base and lg only
-  const css = `.mt-6 { margin-top: 1.5rem } .p-4 { padding: 1rem } .w-full { width: 100% }
+test('a function reads only registered tokens, and only for properties some rule hands over', async () => {
+  // padding is responsive but has no size below lg that could head for it; width has a wall at md
+  const css = `.mt-6 { margin-top: 1.5rem } .w-4 { width: 1rem }
     @media (width >= 48rem) { .md\\:mt-8 { margin-top: 2rem } .md\\:w-auto { width: auto } }
-    @media (width >= 64rem) { .lg\\:p-8 { padding: 2rem } .lg\\:w-96 { width: 24rem } }
-    @media (width >= 80rem) { .xl\\:mt-12 { margin-top: 3rem } }`
-  const out = await appendix(css)
-  assert.match(out, /@function --fl\(--v0, --v48rem, --v64rem, --v80rem, --s48rem\)/)
-  assert.ok(out.includes('@function --fl-mt() { result: --fl(var(--fl-mt-0), var(--fl-mt-48rem), var(--fl-0), var(--fl-mt-80rem), var(--fl-0)); }'))
-  assert.ok(out.includes('@function --fl-p() { result: --fl(var(--fl-p-0), var(--fl-0), var(--fl-p-64rem), var(--fl-0), var(--fl-0)); }'))
-  // width has no base token (100% is fixed), a stop at md and a value at lg
-  assert.ok(out.includes('@function --fl-w() { result: --fl(var(--fl-0), var(--fl-0), var(--fl-w-64rem), var(--fl-0), var(--fl-w-48rem-stop)); }'))
-
-  // every token a wrapper does name is registered and set by some rule; the stand-in is neither
-  const named = new Set([...out.matchAll(/var\((--fl-[\w-]+)\)/g)].map((m) => m[1]))
-  named.delete('--fl-0')
+    @media (width >= 64rem) { .lg\\:p-8 { padding: 2rem } .lg\\:w-96 { width: 24rem } }`
+  const out = await run(css)
+  assert.deepEqual([...out.matchAll(/@function --fl-([\w-]+)/g)].map((m) => m[1]), ['mt', 'w'])
+  assert.doesNotMatch(out, /--fl-p/)
+  const read = new Set([...out.matchAll(/var\((--fl-[\w-]+)/g)].map((m) => m[1]))
   const registered = new Set([...out.matchAll(/@property (--fl-[\w-]+)/g)].map((m) => m[1]))
-  assert.deepEqual([...named].sort(), [...registered].sort())
-  for (const token of named) assert.ok(out.includes(`${token}: `), token)
-  assert.doesNotMatch(out, /--fl-0\s*[:{]/)
-})
-
-test('the stand-in for an unpublished token follows the prefix, and the container flag is trimmed too', async () => {
-  const css = `.mt-6 { margin-top: 1.5rem } .p-4 { padding: 1rem }
-    @media (width >= 48rem) { .md\\:mt-8 { margin-top: 2rem } }
-    @container (width >= 28rem) { .\\@md\\:p-8 { padding: 2rem } }`
-  const out = await appendix(css, { prefix: 'fluid' })
-  assert.ok(out.includes('@function --fluid-mt() { result: --fluid(var(--fluid-mt-0), var(--fluid-mt-48rem), var(--fluid-0), var(--fluid-0)); }'))
-  assert.ok(out.includes('@function --fluid-p() { result: --fluid(var(--fluid-p-0), var(--fluid-0), var(--fluid-p-c28rem), var(--fluid-p-cq)); }'))
+  assert.deepEqual([...read].sort(), [...registered].sort())
 })
