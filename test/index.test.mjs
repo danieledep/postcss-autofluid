@@ -532,18 +532,25 @@ test('with borders opted in, splits border widths into their sides and axes', as
   const css = `.border-2 { border-width: 2px } .border-\\[1px_2px\\] { border-width: 1px 2px } .border-x-2 { border-inline-width: 2px 4px }
     @media (width >= 48rem) { .md\\:border-8 { border-width: 8px } .md\\:border-y-4 { border-block-width: 4px } .md\\:border-s-4 { border-inline-start-width: 4px } }`
   const out = await run(css, { include: 'borders' })
-  assert.deepEqual(inside(out, '.border-2'), ['border-width: 2px; --fl-border: 2px; border-width: --fl-border(); --fl-border-y: var(--fl-border); border-block-width: --fl-border-y(); --fl-border-s: var(--fl-border); border-inline-start-width: --fl-border-s()'])
+  assert.deepEqual(inside(out, '.border-2'), ['border-width: 2px; --fl-border: 2px; border-width: --fl-border()'])
   // only the longhands with a responsive value anywhere are taken over; the
   // declaration as written still says the rest
-  assert.deepEqual(inside(out, '.border-\\[1px_2px\\]'), ['border-width: 1px 2px; --fl-border-y: 1px; border-block-width: --fl-border-y(); --fl-border-x: 2px; border-inline-width: --fl-border-x(); --fl-border-s: var(--fl-border-x); border-inline-start-width: --fl-border-s()'])
-  assert.deepEqual(inside(out, '.border-x-2'), ['border-inline-width: 2px 4px; --fl-border-s: 2px; border-inline-start-width: --fl-border-s(); --fl-border-e: 4px; border-inline-end-width: --fl-border-e()'])
+  assert.deepEqual(inside(out, '.border-\\[1px_2px\\]'), ['border-width: 1px 2px; --fl-border-y: 1px; border-block-width: --fl-border-y()'])
+  assert.deepEqual(inside(out, '.border-x-2'), ['border-inline-width: 2px 4px; --fl-border-s: 2px; border-inline-start-width: --fl-border-s()'])
   assert.deepEqual(next(out, '.md\\:border-y-4'), ['--fl-border-y-next: 4px'])
 })
 
-test('a shorthand speaks for its longhands, where one of them changes further up', async () => {
+test('by default, a shorthand and its longhands are apart', async () => {
+  const css = '.p-4 { padding: 1rem } @media (width >= 48rem) { .md\\:px-8 { padding-inline: 2rem } .md\\:p-8 { padding: 2rem } }'
+  const out = await run(css)
+  assert.deepEqual(inside(out, '.p-4'), ['padding: 1rem; --fl-p: 1rem; padding: --fl-p()'])
+  assert.deepEqual(next(out, '.md\\:p-8'), ['--fl-p-next: 2rem'])
+})
+
+test('with shorthands opted in, a shorthand speaks for its longhands, where one of them changes further up', async () => {
   const css = `.p-4 { padding: 1rem } .px-2 { padding-inline: .5rem } .pt-2 { padding-top: .5rem }
     @media (width >= 48rem) { .md\\:p-8 { padding: 2rem } .md\\:px-8 { padding-inline: 2rem } .md\\:p-auto { padding: inherit } }`
-  const out = await run(css)
+  const out = await run(css, { include: 'shorthands' })
   assert.deepEqual(inside(out, '.p-4'), ['padding: 1rem; --fl-p: 1rem; padding: --fl-p(); --fl-px: var(--fl-p); padding-inline: --fl-px()'])
   assert.deepEqual(inside(out, '.px-2'), ['padding-inline: .5rem; --fl-px: .5rem; padding-inline: --fl-px()'])
   // its own size goes to every longhand the build sets, a wall too
@@ -553,19 +560,19 @@ test('a shorthand speaks for its longhands, where one of them changes further up
   assert.doesNotMatch(out, /padding-block/)
 })
 
-test('a shorthand its longhands say all of makes no call of its own', async () => {
+test('with shorthands opted in, a shorthand its longhands say all of makes no call of its own', async () => {
   const sides = ['t', 'top', 'r', 'right', 'b', 'bottom', 'l', 'left']
   const css = `.p-4 { padding: 1rem } .px-4 { padding-inline: 1rem }
     @media (width >= 48rem) { .md\\:ps-8 { padding-inline-start: 2rem } .md\\:px-8 { padding-inline: 2rem }
     ${sides.flatMap((side, i) => (i % 2 ? [] : `.md\\:p${side}-8 { padding-${sides[i + 1]}: 2rem }`)).join(' ')} }`
-  const out = await run(css)
+  const out = await run(css, { include: 'shorthands' })
   // the ends lose to the sides, so they are left out as well
   assert.deepEqual(inside(out, '.p-4')[0].match(/padding[\w-]*: --fl/g).sort(), ['padding-bottom: --fl', 'padding-left: --fl', 'padding-right: --fl', 'padding-top: --fl'])
   assert.deepEqual(inside(out, '.px-4')[0].match(/padding[\w-]*: --fl/g).sort(), ['padding-left: --fl', 'padding-right: --fl'])
 })
 
-test('a shorthand has nothing to say for an axis that never changes', async () => {
-  const out = await run('.gap-4 { gap: 1rem } .gap-x-2 { column-gap: .5rem } @media (width >= 48rem) { .md\\:w-8 { width: 2rem } }')
+test('with shorthands opted in, a shorthand has nothing to say for an axis that never changes', async () => {
+  const out = await run('.gap-4 { gap: 1rem } .gap-x-2 { column-gap: .5rem } @media (width >= 48rem) { .md\\:w-8 { width: 2rem } }', { include: 'shorthands' })
   assert.deepEqual(inside(out, '.gap-4'), ['gap: 1rem'])
   assert.deepEqual(inside(out, '.gap-x-2'), ['column-gap: .5rem'])
 })
@@ -1028,7 +1035,7 @@ test('throws a clear error for an option it cannot use', () => {
   throws({ minWidth: '20' }, /`minWidth` must be a length/)
   throws({ minWidth: '20vw' }, /`minWidth` must be a length/)
   throws({ containerMinWidth: -1 }, /`containerMinWidth` must be a length/)
-  throws({ include: ['transform'] }, /unknown group 'transform' in `include`\. Groups: percentages, viewport-units, container-units, borders, transforms, opacity, font-weight, all/)
+  throws({ include: ['transform'] }, /unknown group 'transform' in `include`\. Groups: percentages, viewport-units, container-units, borders, transforms, opacity, font-weight, shorthands, all/)
   throws({ layers: 42 }, /`layers` must be a string or an array of strings/)
   throws({ properties: [''] }, /`properties` must be a string or an array of strings/)
   throws({ prefix: 'f l' }, /`prefix` must be letters, digits and dashes/)
@@ -1088,10 +1095,10 @@ test('a longhand after a fluid shorthand keeps its place without any help', asyn
   const css = `@layer utilities { .p-4 { padding: 1rem } .pt-2 { padding-top: 0.5rem } .card { padding: 1rem; padding-top: 0 }
     @media (width >= 48rem) { .md\\:p-8 { padding: 2rem } } }`
   const out = await run(css)
-  assert.deepEqual(inside(out, '.pt-2'), ['padding-top: 0.5rem; --fl-pt: 0.5rem; padding-top: --fl-pt()'])
+  assert.deepEqual(inside(out, '.pt-2'), ['padding-top: 0.5rem'])
   assert.ok(out.indexOf('.p-4') < out.indexOf('.pt-2'))
   // within one rule too, the call comes before what overrides it
-  assert.deepEqual(inside(out, '.card'), ['padding: 1rem; --fl-p: 1rem; padding: --fl-p(); padding-top: 0; --fl-pt: 0px; padding-top: --fl-pt()'])
+  assert.deepEqual(inside(out, '.card'), ['padding: 1rem; --fl-p: 1rem; padding: --fl-p(); padding-top: 0'])
 })
 
 test('splits a shorthand written over several lines', async () => {

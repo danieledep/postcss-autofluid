@@ -76,9 +76,10 @@ assembles whatever co-occurs on an element.
   since every value was still right at every breakpoint. A wall with a token of
   its own is `var(--fl-mt)`: a line towards the size now is flat. All of this
   takes the saving from 36% to 31%, on builds that have such rules.
-- A shorthand also speaks for its axes, sides and corners (`LONGHANDS` in
-  `lib/values.js`), so `p-4 md:px-8`, `pt-2 md:p-8` and `rounded-md
-  md:rounded-t-xl` scale. Dan chose this over axes only, knowing the size.
+- With `include: 'shorthands'`, a shorthand also speaks for its axes, sides
+  and corners (`LONGHANDS` in `lib/values.js`), so `p-4 md:px-8`, `pt-2 md:p-8` and `rounded-md
+  md:rounded-t-xl` scale. Off by default, where they step: Dan wanted the
+  whole saving for everyone and the mix is not that common.
   Its rule gets a token and call per longhand, but only for one the build
   sets somewhere and changes further up. The token points at the shorthand's
   own (`--fl-px: var(--fl-p)`, `--fl-px-next: var(--fl-p-next)`), which makes
@@ -88,6 +89,8 @@ assembles whatever co-occurs on an element.
   under both axes, an axis under both sides or ends, ends under both sides.
   Measured over 0.5.6 on five builds, gzip: 31% smaller without any of this,
   24% with the axes alone, 5% with everything (2% before `showing()`).
+  Generating it only for mixes found in the source files (a `content` option)
+  would make that 26%; Dan turned it down.
 - One shared `@function --fl_<hash>(--now, --from, --next, --at)` for the math
   and one `--fl_<hash>-<name>()` per property. The hash is of the text of all
   of them, so stylesheets with the same functions share names and any others
@@ -146,7 +149,8 @@ assembles whatever co-occurs on an element.
   `w-full md:w-1/2`), and interpolating a switch shows states Tailwind never
   does. Everything else is an opt-in group in `GROUPS` (`include`):
   `percentages`, `viewport-units`, `container-units` add units; `borders`,
-  `transforms`, `opacity`, `font-weight` add properties; `all` is every group. There is no
+  `transforms`, `opacity`, `font-weight` add properties; `shorthands` ties
+  shorthands to their longhands; `all` is every group. There is no
   per-element opt-out by design; `!important` is the documented escape
   hatch, `exclude` the per-property one.
 - Options are validated in `normalize()` and a bad one throws at creation
@@ -413,7 +417,9 @@ smallest breakpoint (wrong only below both widths); a two-value shorthand
 split into logical axes under a vertical writing mode (splitting into
 sides would stop `p-[1rem_2rem] md:py-8` from interpolating).
 
-Logical ends and physical sides are separate properties to the plugin, since
+Without `shorthands`, `p-4 md:px-8` steps at md, and `p-4 md:p-8 md:pt-2`
+grows to 2rem on top and then drops to 0.5rem. With it, logical ends and
+physical sides are still separate properties to the plugin, since
 only the browser knows which is which: `pl-4 md:ps-8` steps, and so does `p-4
 md:ps-8` in a build that changes `padding-left` somewhere, where the call for
 the side wins. Right at every breakpoint. The same goes for a size that ends (`w-64 md:max-lg:w-80

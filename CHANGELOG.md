@@ -7,9 +7,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
-- The generated CSS is a little smaller: on five real builds it adds 5% less
-  after gzip, though it now scales more (see below), and the browser spends
-  about a seventh of the time on it when the window is resized. Fluid values are now written inside the existing rules,
+- The generated CSS is about a third smaller: on five real builds it adds 31%
+  less after gzip. Fluid values are now written inside the existing rules,
   next to the declaration they follow, instead of in an appended copy of each
   rule, and an element carries only its size now and the next one up instead
   of a token per breakpoint (some keep one, where breakpoints are out of
@@ -20,11 +19,13 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   now that Safari ships `@function` and `if()`. No change to the output.
 
 ### Added
-- Sizes scale between a shorthand and the axes, sides and corners it sets:
-  `p-4 md:px-8`, `pt-2 md:p-8`, `gap-4 md:gap-x-8`, `inset-0 md:top-4`,
-  `rounded-md md:rounded-t-xl`. They used to step. The logical ends (`ps-*`,
-  `rounded-ss-*`) can still step from a shorthand in a build that also
-  changes the matching sides (`pl-*`, `rounded-tl-*`).
+- `include: 'shorthands'` scales between a shorthand and the axes, sides and
+  corners it sets: `p-4 md:px-8`, `pt-2 md:p-8`, `gap-4 md:gap-x-8`,
+  `rounded-md md:rounded-t-xl`. Without it they step, as before. It is off by
+  default for its size: with it, the same builds add 5% less instead of 31%.
+  It is part of `'all'`. The logical ends (`ps-*`, `rounded-ss-*`) can still
+  step from a shorthand in a build that also changes the matching sides
+  (`pl-*`, `rounded-tl-*`).
 
 ### Fixed
 - A size is no longer pulled towards a wider breakpoint that it wins over in
