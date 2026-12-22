@@ -7,8 +7,32 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
+- The generated CSS is a little smaller: on five real builds it adds 5% less
+  after gzip, though it now scales more (see below), and the browser spends
+  about a seventh of the time on it when the window is resized. Fluid values
+  are now written inside the existing rules, next to the declaration they
+  follow, instead of in an appended copy of each rule, and an element carries
+  only its size now and the next one up instead of a token per breakpoint
+  (some keep one, where breakpoints are out of order). No declaration of
+  yours is changed or removed.
+  Anything that reads a token by name (`--fl-mt-0`, `--fl-mt-48rem`) needs
+  the new names: `--fl-mt`, `--fl-mt-next` and `--fl-mt-at`.
+- The skill no longer says that mixes such as `p-6 md:pt-24` step.
 - The README, skill and playground list Safari 27.3+ next to Chromium 139+,
   now that Safari ships `@function` and `if()`. No change to the output.
+
+### Added
+- Sizes scale between a shorthand and the axes, sides and corners it sets:
+  `p-4 md:px-8`, `pt-2 md:p-8`, `gap-4 md:gap-x-8`, `inset-0 md:top-4`,
+  `rounded-md md:rounded-t-xl`. They used to step. The logical ends (`ps-*`,
+  `rounded-ss-*`) can still step from a shorthand in a build that also
+  changes the matching sides (`pl-*`, `rounded-tl-*`).
+
+### Fixed
+- A size is no longer pulled towards a wider breakpoint that it wins over in
+  your CSS. `container max-w-4xl` grew to 96rem and is 56rem at every width
+  again, `md:mt-8 dark:mt-10` stays `mt-10` in dark mode, and px
+  breakpoints such as `min-[900px]:` work next to `sm:` and `lg:`.
 
 ## [0.5.6] - 2026-12-14
 

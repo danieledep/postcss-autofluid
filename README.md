@@ -38,38 +38,42 @@ Requires Node 20+ and PostCSS 8.4+. Made for Tailwind 4; with Tailwind 3 or plai
 
 ## How it works
 
-Each responsive class is a rule inside a `min-width` media query. The plugin leaves those rules alone and adds a copy of each one inside `@supports`. Each copy publishes its value as a custom property tagged with its breakpoint, and a shared CSS `@function` interpolates between the nearest values below and above the current viewport:
+To scale, an element needs two facts: the size it has now, and the next size it is heading for. The plugin adds both to your CSS as custom properties and never changes or removes what you wrote.
+
+Each rule with a size that can scale says what it is now, and hands the property to a CSS `@function`:
+
+```css
+.mt-6 {
+  margin-top: 1.5rem;
+  --fl-mt: 1.5rem;                 /* the size now */
+  margin-top: --fl_kynfc-mt();     /* browsers without @function ignore this line */
+}
+```
+
+Each rule at a breakpoint offers its size as the next one, on screens that haven't reached it yet. The function draws a straight line between the two:
 
 ```css
 @supports (top: --fl()) {
-  /* The shared interpolator; the suffix is a hash of the generated functions */
-  @function --fl_t8xlm(--v0, --v48rem) {
-    --lo: var(--v0);
-    --lo-w: 20rem;
-    --hi: var(--v48rem, var(--lo));
-    --hi-w: if(style(--v48rem): 48rem; else: 99999px);
-    @media (width >= 48rem) {
-      --lo: var(--v48rem, var(--v0));
-      --lo-w: if(style(--v48rem): 48rem; else: 20rem);
-      --hi: var(--lo);
-      --hi-w: 99999px;
-    }
-    result: clamp(min(var(--lo), var(--hi)),
-      calc(var(--lo) + (var(--hi) - var(--lo)) * ((100vw - var(--lo-w)) / (var(--hi-w) - var(--lo-w)))),
-      max(var(--lo), var(--hi)));
+  @media (width < 48rem) {
+    .md\:mt-8 { --fl-mt-next: 2rem; --fl-mt-at: 48rem }
   }
-  @function --fl_t8xlm-mt() { result: --fl_t8xlm(var(--fl-mt-0), var(--fl-mt-48rem)); }
 
-  @property --fl-mt-0 { syntax: "*"; inherits: false; }
-  @property --fl-mt-48rem { syntax: "*"; inherits: false; }
-
-  @layer utilities {
-    .mt-6     { --fl-mt-0: 1.5rem; margin-top: --fl_t8xlm-mt() }
-    .md\:mt-8 { --fl-mt-48rem: 2rem }
-    @media (width >= 48rem) {
-      .md\:mt-8 { margin-top: --fl_t8xlm-mt() }
-    }
+  /* The shared math; the suffix is a hash of the generated functions */
+  @function --fl_kynfc(--now, --from, --next, --at) {
+    result: if(
+      style(--next): calc(var(--now) + (var(--next) - var(--now))
+        * clamp(0, (100vw - var(--from)) / (var(--at) - var(--from)), 1));
+      else: var(--now)
+    );
   }
+  @function --fl_kynfc-mt(--start: 20rem) {
+    result: --fl_kynfc(var(--fl-mt), var(--start), var(--fl-mt-next), var(--fl-mt-at));
+  }
+
+  /* Tokens don't leak into child elements */
+  @property --fl-mt { syntax: "*"; inherits: false; }
+  @property --fl-mt-next { syntax: "*"; inherits: false; }
+  @property --fl-mt-at { syntax: "*"; inherits: false; }
 }
 ```
 
@@ -83,6 +87,8 @@ A property becomes fluid on an element when it has a size at two or more breakpo
 - font size, line height (unitless ratios too) and letter spacing
 - width and height with their min and max, and `flex-basis`
 - border radius
+
+Shorthands and longhands scale into each other: `p-4 md:px-8`, `pt-2 md:p-8`, `rounded-md md:rounded-t-xl`.
 
 Container variants (`@md:`) interpolate over the container's width, and theme variables redefined per breakpoint on `:root` interpolate too.
 

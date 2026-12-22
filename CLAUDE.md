@@ -31,28 +31,83 @@ assembles whatever co-occurs on an element.
 
 ## Design constraints — keep these
 
-- Leave Tailwind's original rules untouched. Append twins; never mutate.
-- A twin mirrors its original's cascade position exactly: same selector, same
-  at-rule ancestors (`@layer` included), same relative order. That is what makes
-  it win precisely where the original would have won. The only thing stripped is
-  the breakpoint media — and only from the token, never from the property.
-- One shared `@function --fl_<hash>(...)` for the math. One thin
-  `--fl_<hash>-<name>()` wrapper per property. The hash is of the
-  interpolator's text and of what every wrapper reads, so stylesheets with
-  the same functions share names and any others don't redefine each other
-  (functions are page-global; verified in Chromium 153 that a later `--fl()`
-  with other parameters broke an earlier sheet's elements, and in 157 that a
-  later wrapper reading other tokens did). Tokens and the
-  `@supports (top: --fl())` check keep plain names. One
-  `@property … inherits: false` per *published* token. Size stays near-linear in the number of distinct utilities, not exponential in
-  breakpoints. Twins exist only for properties that have at least one responsive
-  value in the build; everything else is untouched. Measured on real codebases
-  the appendix is ~75% twins, four base tokens for every responsive one, and
-  costs +16–24% over the wire (numbers in the README). The base twins are the
-  floor: without knowing the markup there is no way to tell which base utility
-  will share an element with a responsive one.
-- Tokens and wrappers are named after the property's short name, not the
-  property: `--fl-mt-48rem`, `--fl_<hash>-mt()`. `SHORT` in `lib/names.js`
+- Only add. Nothing the author or Tailwind wrote is changed, moved or removed:
+  taking the plugin's declarations out of the output gives the input back (a
+  test does exactly that). Up to 0.5.6 the rules were not written to at all
+  and a copy of each one ("twin") was appended; Dan chose writing inside the
+  rules because every selector was in the file twice (about a third off the
+  added CSS, gzipped).
+- An addition sits right after the declaration it follows: `--fl-mt: <value>;
+  margin-top: --fl_<hash>-mt()`. It therefore wins precisely where the
+  original does, with no cascade position to mirror, no fixed value to
+  re-assert and no shorthand to keep from overriding a longhand (`p-4 pt-2`).
+  A rule gets one only when its property has a next size further up.
+- A call never holds a `var()`. A declaration with one is not dropped at parse
+  time by a browser without functions: it is kept, fails later, and takes the
+  stepped declaration above with it. Passing the value as an argument
+  (`--fl-mt(var(--spacing-x))`) broke 4,025 of 14,412 computed values in
+  Firefox 162. Hence the value on its own `--fl-mt` line. A custom property
+  takes any value at all, so `--tw-translate-x: --fl_<hash>-translate-x()`
+  goes inside its own nested `@supports`.
+- Two facts per element and property: the size now (`--fl-mt`) and the next one
+  up (`--fl-mt-next`, reached at `--fl-mt-at`). A responsive rule *offers* its
+  value as the next size below its breakpoint: `@media (width < 48rem) {
+  .md\:mt-8 { --fl-mt-next: …; --fl-mt-at: 48rem } }`. Offers are written
+  widest breakpoint first, so the nearest one an element has wins. The width
+  the size now belongs to is the call's one argument (`--fl-mt(48rem)`), empty
+  for a base value. So the function has the same few arguments however many
+  breakpoints a build has.
+- Offers keep their rule's conditions and layer and trade only the breakpoint
+  for its opposite. They live in the appendix with the functions.
+- The exception is an offer made *before* a rule for a narrower width: that
+  rule wins at the offer's breakpoint too, so the offer is no next size for
+  it. `.container` is one case (all its widths precede `max-w-4xl`, and up to
+  0.5.6 `container max-w-4xl` grew to 1536px), `min-[900px]:` before `sm:`
+  another (Tailwind sorts px breakpoints before rem ones), `dark:` after them
+  all a third. Such an offer is written before the first rule it loses to
+  (`until` in `index.js`), and every rule that beats it clears it
+  (`outranks`).
+- Position then says two things, which offer is nearer and which rule wins,
+  and they can disagree: `min-[900px]:` must come before `sm:`, and after
+  `lg:`, which comes after `sm:`. An offer caught in that gets a token for its
+  own breakpoint (`alone`, `--fl-mt-900px`), read through the same bands as the
+  ahead tokens below. Ordering alone was tried first and had 900px skipped on
+  the way to `lg:`; only the random test in `test/browser.test.mjs` caught it,
+  since every value was still right at every breakpoint. A wall with a token of
+  its own is `var(--fl-mt)`: a line towards the size now is flat. All of this
+  takes the saving from 36% to 31%, on builds that have such rules.
+- A shorthand also speaks for its axes, sides and corners (`LONGHANDS` in
+  `lib/values.js`), so `p-4 md:px-8`, `pt-2 md:p-8` and `rounded-md
+  md:rounded-t-xl` scale. Dan chose this over axes only, knowing the size.
+  Its rule gets a token and call per longhand, but only for one the build
+  sets somewhere and changes further up. The token points at the shorthand's
+  own (`--fl-px: var(--fl-p)`, `--fl-px-next: var(--fl-p-next)`), which makes
+  the text the same in every rule: repeating the value cost 45% more gzipped.
+  Offers of the longhand itself come later at the same width and win, as in
+  Tailwind. `showing()` leaves out calls that later ones cover: `padding`
+  under both axes, an axis under both sides or ends, ends under both sides.
+  Measured over 0.5.6 on five builds, gzip: 31% smaller without any of this,
+  24% with the axes alone, 5% with everything (2% before `showing()`).
+- One shared `@function --fl_<hash>(--now, --from, --next, --at)` for the math
+  and one `--fl_<hash>-<name>()` per property. The hash is of the text of all
+  of them, so stylesheets with the same functions share names and any others
+  don't redefine each other (functions are page-global; verified in Chromium
+  153 that a later `--fl()` with other parameters broke an earlier sheet's
+  elements, and in 157 that a later function reading other tokens did).
+  Tokens and the `@supports (top: --fl())` check keep plain names. One
+  `@property … inherits: false` per *published* token.
+- `revert-rule` does not pay here. It would let one shared `[class]` rule make
+  every call, so rules only publish values. But that rule comes after all of
+  Tailwind, so every rule that beats a fluid one has to clear its tokens, and
+  a longhand has to be published to survive a shorthand (`p-4 pt-2`), as twins
+  did. Measured on five builds: without that, 3% smaller gzipped, no gain
+  after brotli, and wrong sizes; with most of it, 14% larger (19% after
+  brotli) and still not right everywhere. It also needs Chrome 148.
+- A rule whose list mixes selectors to read with ones to leave alone
+  (`.mt-6, .prose > p`) gets a copy with the first kind right after it, and
+  the copy gets the additions.
+- Tokens and functions are named after the property's short name, not the
+  property: `--fl-mt-next`, `--fl_<hash>-mt()`. `SHORT` in `lib/names.js`
   is the table: Tailwind's names (`px`, `max-w`, `rounded-tl`, `gap-x`),
   and `fs`, `lh`, `ls` for type, which Dan chose over `text`, `leading`,
   `tracking` and over index names (`--fl-7-48rem`: 3 to 5 points smaller,
@@ -62,36 +117,19 @@ assembles whatever co-occurs on an element.
   that (`--w` next to `width`), so two properties never share tokens.
   The property name is written a few hundred times per build: measured
   12 to 17% of the appendix minified.
-- A wrapper names only published tokens. The interpolator takes every
-  breakpoint and stop, but most properties speak at few of them (about
-  half the arguments were unpublished on real builds), and an unset
-  variable is the same guaranteed-invalid argument under any name
-  (assumption 1). The rest read `--<prefix>-0`, which nothing sets or
-  registers. `published` is the single source for both the wrappers and
-  the `@property` list, so the two cannot drift.
-- Passing ahead values as wrapper arguments instead of tokens plus clears
-  was measured (a further 14% minified on a token-driven build) and Dan
-  declined it. Merging handover declarations into selector lists was
-  measured too: 7 to 9% smaller minified, 5 to 10% larger after brotli.
-- Everything inside `@supports (top: --fl())` so non-supporting browsers get
-  plain Tailwind. There is deliberately no degraded middle state.
+- The functions, offers and copies sit inside `@supports (top: --fl())`, and the
+  calls are dropped at parse time, so non-supporting browsers get plain
+  Tailwind. There is deliberately no degraded middle state.
 - Input arrives in two shapes. Tailwind flattens `@media { .sel { … } }` only
   when its optimizer runs; with it off (dev and watch builds) the query sits
   *inside* the rule. Both carry the same facts, so the walk starts at each
   declaration and climbs, which reads either. Never assume the breakpoint is an
-  ancestor of the rule. Twins are always emitted flat.
-- A twin is per rule: the declarations of one rule node, for each lone
-  class in its selector. Nothing is merged by selector text, so a selector
-  that appears twice gets two twins, each in its place.
+  ancestor of the rule. Additions go next to the declaration, wherever that is;
+  offers are always emitted flat.
 - The plugin's own output is not input: a stylesheet that already holds
   `@supports (top: --fl())` is returned untouched (double-configured
   pipelines). A prebuilt sheet concatenated with fresh Tailwind output
   therefore stays as it is, plain Tailwind for the fresh part.
-- Group reuse is run-local, not global: a chain is reused only while it is still
-  the most recent thing at its level, ignoring inert token-only rules. Merging
-  two non-contiguous uses of one chain moves a twin backwards past rules it must
-  beat. Tailwind's `.container` is the case that exposes this — it emits its own
-  per-breakpoint blocks early, far from the variant blocks.
 - Breakpoints are discovered from the output, not configured. Layers default
   to `['utilities']`: that is the fence that keeps authored CSS in
   `components`, `base` and unlayered sheets out. Dan chose the explicit list
@@ -124,7 +162,7 @@ assembles whatever co-occurs on an element.
   accepts arithmetic over the enabled units with at least one length.
   `calc()` mixes them, so the ends of a curve need not share a unit.
   Keywords, units not enabled, other unitless numbers and unresolvable
-  variables are *fixed*: re-asserted verbatim, never tokenised.
+  variables are *fixed*: left as written, never published.
 - With `percentages` on, percentages interpolate everywhere, heights
   included. Known cost: in an auto-height parent a percentage height (or
   `top`, `flex-basis`) can't resolve and the whole `calc()` becomes auto, so
@@ -143,55 +181,52 @@ assembles whatever co-occurs on an element.
   halfway.
 - Tailwind composes translate and scale at runtime from per-axis variables
   (`translate: var(--tw-translate-x) var(--tw-translate-y)`), so those
-  variables *are* the fluid properties: the twin sets
+  variables *are* the fluid properties: the addition sets
   `--tw-scale-x: --fl_<hash>-scale-x()` and Tailwind's own `scale:` declaration
   picks it up. Verified in Chromium: a custom function in a `syntax: "*"`
   variable evaluates on the element. Their names are Tailwind's
-  (`scale-x`, `translate-y`; `lib/names.js`). `isTokenOnly` therefore checks the `--<prefix>-` prefix, not
-  `--`, or a `--tw-*` value twin would count as inert and be skipped past.
+  (`scale-x`, `translate-y`; `lib/names.js`).
   Transform functions (`--tw-rotate-x: rotateX(12deg)`) stay fixed.
 - Tokens belong to a *channel*: the property itself for lengths,
-  `<prop>-num` for numbers. Each channel has its own tokens and wrapper; a
-  value of another channel (or a fixed one) at a breakpoint publishes a stop
-  for every other channel of the property. Number tokens stay verbatim
+  `<prop>-num` for numbers. Each channel has its own tokens and function; a
+  value of another channel (or a fixed one) at a breakpoint is a wall for every
+  other channel of the property. Number values stay verbatim
   (`var(--tw-leading, …)`), so `leading-*` keeps winning over `text-*` at
   runtime exactly as in Tailwind.
-- Container breakpoints are a second axis, keyed `c<width>`. The interpolator
-  gets `@container` bands (`--clo`, `--chi`, …) next to the `@media` ones,
-  with an outer default that holds the base when there is no container, and
-  picks the axis per element: `--cq` (a non-inherited flag set under a
-  matching container query), else viewport tokens, else container tokens.
-  Without container breakpoints the output has none of this.
-- A fixed value at a breakpoint is a wall. It publishes `--fl-<name>-<bp>-stop`
-  (same conditions as a value token), and the interpolator's `--hi` checks
-  `style(--s<bp>)` before `style(--v<bp>)` at each breakpoint above the band.
-  Only boolean-form `style()` is used, the form verified below. A fixed base
-  value needs no stop. Bands with no stop above them keep the plain `var()`
-  chain, so output without walls is byte-identical to before.
+- Container breakpoints are a second axis (`cq`), with tokens of its own
+  (`-cq-next`, `-cq-at`) and `100cqw` in the math. A property that has both
+  kinds in a build gets three functions: `-vw` and `-cq` for values set under
+  a breakpoint of that axis, which stay on it, and a plain one for base
+  values, which follows the viewport if the element says anything there, else
+  the container. Without container breakpoints the output has none of this.
+- A fixed value at a breakpoint is a wall: it offers `initial` as the next size,
+  which clears the ones from further up, so the size below it holds still. It
+  is skipped when nothing further up exists to clear.
 - `sr-only` and `not-sr-only` are a switch (`SWITCH` in `lib/context.js`,
   matched on the end of the class name so variants and prefixes are
-  covered). Every value they set is fixed: re-asserted, a wall at its
-  breakpoint, never a token, and never the reason a property turns fluid.
+  covered). Every value they set is fixed: a wall at its
+  breakpoint, never published, and never the reason a property turns fluid.
   It is the one place a class name is read; the visually-hidden box
   (`width: 1px`, `margin: -1px`, `padding: 0`) is otherwise
   indistinguishable from a size.
 - `UTILITY` also accepts `:where(.cls > :not(:last-child))`, the child
   selector `space-x-*` and `space-y-*` use. It is zero-specificity like
-  class-based `dark:`, and the twin mirrors it exactly. No other child
+  class-based `dark:`. No other child
   selector is read.
 - The interpolator works on one value, so a multi-value shorthand is split into
   its longhands before anything else runs. A list with no known decomposition
-  (`border-radius`) keeps its literal value. Any property in the set twins every
-  lone-class rule that sets it, authored CSS included, so this guard is what
-  keeps hand-written `padding: 0 20px` from collapsing to `unset`.
+  (`border-radius`) keeps its literal value. The guard is what keeps
+  hand-written `padding: 0 20px` from collapsing to `unset`.
 - A root variable redefined per breakpoint (`:root { --h1: 64px; @variant md
   { --h1: 96px } }`) makes the utilities that read it fluid, without the
   variable itself changing. Dan chose this over interpolating the variable
   on `:root`, which would reach every reader of it and so lose the property
-  fence (`translate-x-(--my-var)`, `grid-cols-(--columns)`). The fluid
-  declaration gets a token for its own breakpoint and one *ahead* for each
-  breakpoint above where a variable it reads changes; the tokens read
-  *copies* of the variable, `--fl--h1-48rem` (doubled dash: clear of every
+  fence (`translate-x-(--my-var)`, `grid-cols-(--columns)`). The rule
+  that reads it publishes one token *ahead* for each breakpoint above where a
+  variable it reads changes (`--fl-fs-48rem`), and the function, in one
+  `@media` band per breakpoint, tells the ones passed (where the line starts)
+  from the ones to come. The size now reads the live variable; the ahead
+  tokens read *copies* of it, `--fl--h1-48rem` (doubled dash: clear of every
   token name). `lib/variables.js` holds the rules:
   - Only the root makes a variable responsive: a base value there plus
     either a value under a breakpoint or one that reads a responsive
@@ -215,8 +250,8 @@ assembles whatever co-occurs on an element.
     each falls back through its copies below (`var(--c-48rem, var(--c-0))`)
     so the token always stands; otherwise an override that clears a copy
     takes the token with it and the value at that breakpoint is wrong.
-  - Only copies some published token reads are emitted: the twins collect
-    the values they publish through copies and hand them to `copies()`,
+  - Only copies some published token reads are emitted: `index.js` collects
+    the values it publishes through copies and hands them to `copies()`,
     which closes over aliases. `at()` has no side effects.
   - Everything else stays live and steps as in Tailwind: a value that
     changes kind between breakpoints, container tokens, non-fluid
@@ -224,27 +259,22 @@ assembles whatever co-occurs on an element.
     Tailwind, never towards a guess.
   - What the stylesheet does not contain cannot be copied: inline styles,
     JS, separately built stylesheets. Documented in the README gotchas.
-- Tokens published ahead sit at their rule's place in the cascade, before
-  every variant, so a later rule would not override them the way it
-  overrides the property: `p-xs sm:p-0` came back to 16px at md. Every twin
-  that hands over a family therefore clears (`initial`) the ahead tokens of
-  that family at or above its breakpoint that it does not set itself
-  (`early` in `index.js`). Keywords need none (they take the property) and
-  container twins none (`--cq` picks the axis). Builds without responsive
-  variables have no ahead tokens and their output is unchanged.
-- Twins come after all of Tailwind, so the twin of a shorthand overrides a
-  longhand original sorted after it (`p-4 pt-2`). `footprint()` in
-  `lib/values.js` names the sides, axes and corners a property sets; any
-  rule whose property shares one with a fluid property gets a twin that
-  re-asserts its value, fluid or not, listed or not: the walk reads every
-  property within reach of a listed one (`reach` in `index.js`), so
-  `exclude: 'padding-top'` cannot bring the override back.
+- Tokens published ahead outlive their rule: `p-xs sm:p-0` came back to 16px
+  at md. Every rule that takes over the family therefore clears (`initial`)
+  the ahead tokens it does not set itself, and an offer clears those at or
+  above its breakpoint, since the element will have left them by then.
+  Keywords need none (they take the property) and container offers none.
+  Builds without responsive variables have no ahead tokens.
+- A bare zero is published as `0px` (`0deg`), and a percentage ratio as its
+  number. Where that depends on what a responsive variable holds at a
+  breakpoint, the rule is followed by a small one under `@media (width >= …)`
+  that publishes the size now again.
 - No dependencies beyond `postcss`. Tests use `node:test`; the browser test
   skips itself when `playwright` / `@tailwindcss/postcss` are absent, unless
   `BROWSER_TEST` is set. CI has a `browser` job that installs them and sets
   it. The browser test checks every group (`include: 'all'`) and the
-  defaults.
-- Layout: `index.js` is the plugin (walk, channels, stops, twins);
+  defaults, and random elements against a model of its own at every width.
+- Layout: `index.js` is the plugin (walk, channels, additions, offers);
   `lib/options.js` defaults and validation; `lib/values.js` value
   classification; `lib/context.js` selector and breakpoint reading;
   `lib/names.js` the short names; `lib/variables.js` responsive root
@@ -252,6 +282,9 @@ assembles whatever co-occurs on an element.
   `lib/interpolator.js` the shared function and its name.
 
 ## Things that looked fine and were not (all fixed, all covered by tests)
+
+Entries that speak of twins and stop tokens describe the output up to 0.5.6.
+What each protects still holds, and is tested against the current output.
 
 Found by rendering real Tailwind 4.3 and 3.4 output in Chromium 141 and diffing
 computed styles against plain Tailwind at a dozen widths:
@@ -261,7 +294,7 @@ computed styles against plain Tailwind at a dozen widths:
 - `w-64 md:w-full lg:w-96` rendered 923px and 441px between md and lg (should
   be 100%): `100%` is not a keyword, so it was tokenised and interpolated
   against `24rem`; and `md:mt-auto` let the band below bend towards `lg`.
-  Hence the length-only fence and the stop tokens. (Percentages were later
+  Hence the length-only fence and the walls. (Percentages were later
   let back in on purpose: `md:w-full` now bends towards `lg:w-96`. The
   keyword half of the fix stands.)
 - Tailwind's optimizer rewrites `calc(var(--spacing) * 0)` to a bare `0`. As
@@ -314,9 +347,9 @@ computed styles against plain Tailwind at a dozen widths:
   `SWITCH`.
 - `p-4 pt-2` rendered 16px on top in any build with a responsive `padding`
   and no responsive `padding-top`: `.pt-2` had no twin, and the twin of
-  `.p-4`, appended after everything, overrode it. On main this hid behind
+  `.p-4`, appended after everything, overrode it. (Writing in place ended this.) On main this hid behind
   real codebases having most longhands responsive somewhere. Hence
-  `footprint()`.
+  `footprint()` then; nothing is needed now.
 - `--spacing-none: 0` as a token is `var(--spacing-none)`, which passed the
   written-zero check, and `calc(12px + (0 - 12px) * …)` is invalid:
   `p-xs md:p-none` had no padding below md. A zero is now looked for behind
@@ -338,7 +371,7 @@ computed styles against plain Tailwind at a dozen widths:
 6. Vite runs `postcss.config.js` after `@tailwindcss/vite`, so the plugin slots
    in with no ordering work; but `css.transformer: 'lightningcss'` bypasses
    PostCSS entirely. Vite also warns about any node without a `source`, so
-   every generated node carries one (twins point at their originals).
+   every generated node carries one (additions point at the declaration they follow).
 7. Verified in Chromium 153: `@container` rules are honoured inside a
    `@function` body and query the calling element's container; `100cqw`
    resolves there; `if()` accepts `style(--a) or style(--b)`; a unitless
@@ -378,8 +411,15 @@ rule out); two breakpoints of one width under different spellings (`md:`
 with `min-[768px]:`) on one element and property; `minWidth` above the
 smallest breakpoint (wrong only below both widths); a two-value shorthand
 split into logical axes under a vertical writing mode (splitting into
-sides would stop `p-[1rem_2rem] md:py-8` from interpolating); an unlayered
-`[data-open] { margin-top: 0 }` after unlayered utilities losing to a twin.
+sides would stop `p-[1rem_2rem] md:py-8` from interpolating).
+
+Logical ends and physical sides are separate properties to the plugin, since
+only the browser knows which is which: `pl-4 md:ps-8` steps, and so does `p-4
+md:ps-8` in a build that changes `padding-left` somewhere, where the call for
+the side wins. Right at every breakpoint. The same goes for a size that ends (`w-64 md:max-lg:w-80
+xl:w-96`): from lg the element is back on the line from `w-64` to `xl:w-96`,
+where Tailwind shows 16rem. A range variant also clears offers for
+breakpoints above its own end, which can make its line aim one further.
 
 `max-md:p-xs` bends towards the variable's md value below md, though the
 class is off from md up: the ahead token is published under the rule's
@@ -387,10 +427,11 @@ condition, and a condition is not read for what it excludes.
 
 ## Semantics worth knowing
 
-A non-breakpoint variant becomes the *base* token under its condition. That
-matches Tailwind for every built-in media variant (ordered before breakpoints)
-and differs for custom variants ordered after them (class-based `dark:`), where
-plain Tailwind lets the variant win at all widths. Documented; not a bug.
+A non-breakpoint variant is a base value under its condition. Built-in media
+variants ordered before the breakpoints are overridden by them, as in
+Tailwind, and those ordered after (`dark:`, most custom variants) win at every
+width, also as in Tailwind: they clear the offers that come before them. (Up
+to 0.5.6 a `dark:` value bent towards a `md:` one.)
 
 ## Possible next steps
 
