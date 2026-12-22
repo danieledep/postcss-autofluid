@@ -96,7 +96,6 @@ Container variants (`@md:`) interpolate over the container's width, and theme va
 - **Other properties:** border widths, transforms, opacity, font weight, colors, display
 - **Keywords:** `auto`, `none`, `fit-content`. They act as walls, so the value steps there.
 - **State variants:** `hover:`, `focus:`, `first:` and similar
-- **A shorthand next to its longhand:** `p-4 md:px-8` steps, while `px-4 md:px-8` is fluid. Turn it on with `include: 'shorthands'`.
 - **Important utilities:** `md:mt-8!` keeps a single utility stepped
 
 Units and properties in the first two groups usually mark a state switch (`opacity-0 md:opacity-100`). Turn them on with `include`, or keep a fluid property stepped everywhere with `exclude`.
@@ -107,7 +106,7 @@ Units and properties in the first two groups usually mark a state switch (`opaci
 |---|---|---|
 | `minWidth` | `'20rem'` | Viewport width where the base value sits (px, rem, em, or a number in px). |
 | `containerMinWidth` | `minWidth` | The same for container variants like `@md:`. |
-| `include` | `[]` | Groups to make fluid as well: `percentages`, `viewport-units`, `container-units`, `borders`, `transforms`, `opacity`, `font-weight`, `shorthands`, or `'all'`. `shorthands` scales `p-4 md:px-8` or `rounded-md md:rounded-t-xl`, and adds the most CSS. |
+| `include` | `[]` | Groups to make fluid as well: `percentages`, `viewport-units`, `container-units`, `borders`, `transforms`, `opacity`, `font-weight`, or `'all'`. |
 | `exclude` | `[]` | Property names to keep stepped, such as `'max-width'`. |
 | `properties` | type and spacing | Replaces the default property list. |
 | `layers` | `['utilities']` | Layers to read. `null` reads every rule (needed for unlayered CSS), and `'auto'` falls back to every rule when there's no utilities layer. |

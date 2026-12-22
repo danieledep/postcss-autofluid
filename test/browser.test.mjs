@@ -511,15 +511,14 @@ const SIZES = {
   'p px pl': ['paddingLeft', 0, 160], 'rounded rounded-t rounded-tl': ['borderTopLeftRadius', 0, 60, 'full'], 'my m': ['marginTop', -40, 160, 'auto'], 'gap gap-x': ['columnGap', 1, 90],
 }
 
-for (const shorthands of [false, true]) for (const optimize of [false, true]) for (const [axis, starts] of Object.entries(AXES)) test(`random ${shorthands ? 'mixes of shorthands and longhands' : 'sizes'} sit on the line at every width of the ${axis} (${optimize ? 'optimized' : 'dev'} output)`, { skip: !(playwright && tailwind) && !process.env.BROWSER_TEST && 'playwright or @tailwindcss/postcss not installed' }, async () => {
+for (const optimize of [false, true]) for (const [axis, starts] of Object.entries(AXES)) test(`random sizes sit on the line at every width of the ${axis} (${optimize ? 'optimized' : 'dev'} output)`, { skip: !(playwright && tailwind) && !process.env.BROWSER_TEST && 'playwright or @tailwindcss/postcss not installed' }, async () => {
   let seed = 7
-  const sizes = Object.entries(SIZES).filter(([names]) => names.includes(' ') === shorthands)
   const random = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff
   const between = (lo, hi) => lo + Math.floor(random() * (hi - lo + 1))
   const base = (variant) => variant === '' || variant === 'dark'
 
   const elements = Array.from({ length: 250 }, (_, i) => {
-    const [names, [prop, lo, hi, keyword]] = sizes[i % sizes.length]
+    const [names, [prop, lo, hi, keyword]] = Object.entries(SIZES)[i % Object.keys(SIZES).length]
     const says = names.split(' ').flatMap((name, _, { length }) => Object.keys(starts).filter((variant) => random() < (variant === '' ? 0.85 : 0.35) / length).map((variant) => {
       const fixed = keyword && random() < 0.12
       const px = fixed ? null : between(lo, hi)
@@ -531,7 +530,7 @@ for (const shorthands of [false, true]) for (const optimize of [false, true]) fo
   const classes = elements.flatMap(({ says }) => says.map(({ cls }) => cls))
   const source = `@import "tailwindcss" source(none); @source inline("${classes.join(' ')}"); @custom-variant dark (&:where(.dark, .dark *));`
   const plain = (await postcss([tailwind.default({ optimize })]).process(source, { from: 'app.css' })).css
-  const fluid = (await postcss([autofluid({ include: shorthands ? 'shorthands' : [] })]).process(plain, { from: undefined })).css
+  const fluid = (await postcss([autofluid()]).process(plain, { from: undefined })).css
 
   const order = new Map()
   postcss.parse(plain).walkRules((rule) => {

@@ -53,7 +53,7 @@ const { variablesOf } = require('./lib/variables.js')
 const { interpolator } = require('./lib/interpolator.js')
 
 function autofluid(options) {
-  const { prefix, minWidth, containerMinWidth, fluidable, units, shorthands, layers } = normalize(options)
+  const { prefix, minWidth, containerMinWidth, fluidable, units, layers } = normalize(options)
 
   // Custom properties and functions carry a short name for their property
   // (`mt`, `fs`, `max-w`; see lib/names.js). A channel is a property, or
@@ -194,7 +194,7 @@ function autofluid(options) {
         }
       })
 
-      // With `shorthands`, one also speaks for its longhands: `p-4 md:px-8` has a size for
+      // A shorthand also speaks for its longhands: `p-4 md:px-8` has a size for
       // the inline padding at both ends, and so has `pt-2 md:p-8` for the top.
       // So it is read as if it held them too, but only those the build sets
       // somewhere (`written`), and as a size now only where one of them changes
@@ -211,7 +211,7 @@ function autofluid(options) {
           }
         }
       }
-      if (shorthands) for (const entry of found) {
+      for (const entry of found) {
         const { width } = entry
         entry.decls = entry.decls.flatMap((one) => [one, ...longhands(one.prop).filter((prop) => written.has(prop)).flatMap((prop) => {
           const now = (width === BASE ? ['vw', 'cq'] : [width.axis]).some((axis) => (changes.get(`${prop} ${axis}`) ?? 0) > width.px)
