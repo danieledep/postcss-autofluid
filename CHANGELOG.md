@@ -9,11 +9,12 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ### Changed
 - The generated CSS is a little smaller: on five real builds it adds 5% less
   after gzip, though it now scales more (see below), and the browser spends
-  about a seventh of the time on it when the window is resized. Fluid values are now written inside the existing rules,
-  next to the declaration they follow, instead of in an appended copy of each
-  rule, and an element carries only its size now and the next one up instead
-  of a token per breakpoint (some keep one, where breakpoints are out of
-  order). No declaration of yours is changed or removed.
+  about a seventh of the time on it when the window is resized. Fluid values
+  are now written inside the existing rules, next to the declaration they
+  follow, instead of in an appended copy of each rule, and an element carries
+  only its size now and the next one up instead of a token per breakpoint
+  (some keep one, where breakpoints are out of order). No declaration of
+  yours is changed or removed.
   Anything that reads a token by name (`--fl-mt-0`, `--fl-mt-48rem`) needs
   the new names: `--fl-mt`, `--fl-mt-next` and `--fl-mt-at`.
 - The README, skill and playground list Safari 27.3+ next to Chromium 139+,
