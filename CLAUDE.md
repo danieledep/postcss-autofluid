@@ -76,6 +76,13 @@ assembles whatever co-occurs on an element.
   elements, and in 157 that a later function reading other tokens did).
   Tokens and the `@supports (top: --fl())` check keep plain names. One
   `@property … inherits: false` per *published* token.
+- `revert-rule` does not pay here. It would let one shared `[class]` rule make
+  every call, so rules only publish values. But that rule comes after all of
+  Tailwind, so every rule that beats a fluid one has to clear its tokens, and
+  a longhand has to be published to survive a shorthand (`p-4 pt-2`), as twins
+  did. Measured on five builds: without that, 3% smaller gzipped, no gain
+  after brotli, and wrong sizes; with most of it, 14% larger (19% after
+  brotli) and still not right everywhere. It also needs Chrome 148.
 - A rule whose list mixes selectors to read with ones to leave alone
   (`.mt-6, .prose > p`) gets a copy with the first kind right after it, and
   the copy gets the additions.
