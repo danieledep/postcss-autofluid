@@ -508,6 +508,7 @@ const AXES = {
 const SIZES = {
   mt: ['marginTop', -40, 160, 'auto'], pt: ['paddingTop', 0, 160], w: ['width', 20, 400, 'full'], text: ['fontSize', 8, 90],
   rounded: ['borderTopLeftRadius', 0, 60, 'full'], 'gap-y': ['rowGap', 1, 90], tracking: ['letterSpacing', 1, 9],
+  'p px': ['paddingLeft', 0, 160], 'my m': ['marginTop', -40, 160, 'auto'], 'gap gap-x': ['columnGap', 1, 90],
 }
 
 for (const optimize of [false, true]) for (const [axis, starts] of Object.entries(AXES)) test(`random sizes sit on the line at every width of the ${axis} (${optimize ? 'optimized' : 'dev'} output)`, { skip: !(playwright && tailwind) && !process.env.BROWSER_TEST && 'playwright or @tailwindcss/postcss not installed' }, async () => {
@@ -517,13 +518,13 @@ for (const optimize of [false, true]) for (const [axis, starts] of Object.entrie
   const base = (variant) => variant === '' || variant === 'dark'
 
   const elements = Array.from({ length: 250 }, (_, i) => {
-    const [name, [prop, lo, hi, keyword]] = Object.entries(SIZES)[i % Object.keys(SIZES).length]
-    const says = Object.keys(starts).filter((variant) => random() < (variant === '' ? 0.85 : 0.35)).map((variant) => {
+    const [names, [prop, lo, hi, keyword]] = Object.entries(SIZES)[i % Object.keys(SIZES).length]
+    const says = names.split(' ').flatMap((name, _, { length }) => Object.keys(starts).filter((variant) => random() < (variant === '' ? 0.85 : 0.35) / length).map((variant) => {
       const fixed = keyword && random() < 0.12
       const px = fixed ? null : between(lo, hi)
       const value = fixed ? keyword : random() < 0.3 ? `[${px / 16}rem]` : `[${px}px]`
       return { cls: `${variant && variant + ':'}${name}-${value}`, from: starts[variant], base: base(variant), px }
-    })
+    }))
     return { prop, says: says.sort((a, b) => a.from - b.from) }
   })
   const classes = elements.flatMap(({ says }) => says.map(({ cls }) => cls))

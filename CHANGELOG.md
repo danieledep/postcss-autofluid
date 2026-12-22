@@ -7,15 +7,21 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 ## [Unreleased]
 
 ### Changed
-- The generated CSS is about a third smaller: on five real builds it adds 31%
-  less after gzip. Fluid values are now written inside the existing rules,
-  next to the declaration they follow, instead of in an appended copy of each rule, and
-  an element carries only its size now and the next one up instead of a
-  token per breakpoint (some keep one, where breakpoints are out of order). No declaration of yours is changed or removed.
+- The generated CSS is about a quarter smaller: on five real builds it adds
+  24% less after gzip. Fluid values are now written inside the existing rules,
+  next to the declaration they follow, instead of in an appended copy of each
+  rule, and an element carries only its size now and the next one up instead
+  of a token per breakpoint (some keep one, where breakpoints are out of
+  order). No declaration of yours is changed or removed.
   Anything that reads a token by name (`--fl-mt-0`, `--fl-mt-48rem`) needs
   the new names: `--fl-mt`, `--fl-mt-next` and `--fl-mt-at`.
 - The README, skill and playground list Safari 27.3+ next to Chromium 139+,
   now that Safari ships `@function` and `if()`. No change to the output.
+
+### Added
+- Sizes scale between a shorthand and its axes: `p-4 md:px-8`, `px-4 md:p-8`,
+  `m-4 md:my-8`, `gap-4 md:gap-x-8`, `inset-0 md:inset-x-4`. They used to
+  step. A single side (`p-4 md:pt-8`) still steps.
 
 ### Fixed
 - A size is no longer pulled towards a wider breakpoint that it wins over in

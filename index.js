@@ -45,7 +45,7 @@
 const { NAME, normalize } = require('./lib/options.js')
 const {
   ZERO, NUMBER_PROPS, RATIO_PROPS, WEIGHT_PROPS, PERCENT, ANGLE_PROPS, ANGLE_UNITS,
-  components, resolve, interpolable, numeric, ratio,
+  components, axesOf, resolve, interpolable, numeric, ratio,
 } = require('./lib/values.js')
 const { UTILITY, SWITCH, MIN_WIDTH, BASE, contextOf } = require('./lib/context.js')
 const { namer } = require('./lib/names.js')
@@ -194,6 +194,33 @@ function autofluid(options) {
         }
       })
 
+      // A shorthand also speaks for its axes: `p-4 md:px-8` has a size for the
+      // inline padding at both ends, and so has `px-4 md:p-8`. So it is read
+      // as if it held them too, but only those the build sets somewhere
+      // (`written`), and as a size now only where one of them changes further
+      // up (`changes`); elsewhere its own line is theirs.
+      const written = new Set()
+      const changes = new Map()
+      for (const { width, decls } of found) {
+        for (const { prop, steps } of decls) {
+          written.add(prop)
+          for (const step of [width, ...steps.map((s) => s.step)]) {
+            if (step === BASE) continue
+            const id = `${prop} ${step.axis}`
+            changes.set(id, Math.max(changes.get(id) ?? 0, step.px))
+          }
+        }
+      }
+      for (const entry of found) {
+        const { width } = entry
+        entry.decls = entry.decls.flatMap((one) => [one, ...axesOf(one.prop).filter((prop) => written.has(prop)).flatMap((prop) => {
+          const now = (width === BASE ? ['vw', 'cq'] : [width.axis]).some((axis) => (changes.get(`${prop} ${axis}`) ?? 0) > width.px)
+          if (!now && width === BASE) return []
+          const channel = one.channel === one.prop ? prop : null
+          return [{ ...one, prop, channel, steps: now ? one.steps : one.steps.slice(0, 1), offers: !now, whole: one }]
+        })])
+      }
+
       // A channel with no responsive value anywhere in the build has nothing
       // to interpolate towards, and is left alone. `ahead` collects, by
       // channel, the breakpoints where a root variable changes one of its
@@ -288,8 +315,8 @@ function autofluid(options) {
       const published = new Set()
       const copied = new Set()
       const additions = []
-      const takes = ({ width, fluid }, { channel }) =>
-        fluid.length > 0 && channels.has(channel) && (width === BASE || (top.get(`${channel} ${width.axis}`) ?? 0) > width.px)
+      const takes = ({ width, fluid }, { channel, offers }) =>
+        !offers && fluid.length > 0 && channels.has(channel) && (width === BASE || (top.get(`${channel} ${width.axis}`) ?? 0) > width.px)
 
       // Breakpoints normally come after everything narrower. Some do not:
       // `.container` sets its widths for every breakpoint before `max-w-4xl`,
@@ -351,7 +378,9 @@ function autofluid(options) {
           const texts = steps.map((s) => ({ step: s.step, text: publish(entry, s.vars, s.text) }))
           const live = texts.map(({ step, text }, i) => ({ step, text: text === steps[i].text ? value : text }))
           const now = live.length ? live[0].text : publish(entry, vars)
-          const nodes = [decl(tokens.now(channel), now, source)]
+          // What a shorthand says for a longhand is what it says for itself.
+          const whole = entry.whole && takes({ width, fluid }, entry.whole) ? entry.whole.channel : null
+          const nodes = [decl(tokens.now(channel), whole ? `var(${tokens.now(whole)})` : now, source)]
           published.add(tokens.now(channel))
 
           // What this rule's own variables hold further up. Every other rule
@@ -361,7 +390,7 @@ function autofluid(options) {
           if (viewport) {
             for (const key of ahead.get(channel)?.keys() ?? []) {
               const own = texts.slice(1).find((t) => t.step.key === key)
-              nodes.push(decl(tokens.ahead(channel, key), own ? own.text : 'initial', source))
+              nodes.push(decl(tokens.ahead(channel, key), !own ? 'initial' : whole ? `var(${tokens.ahead(whole, key)})` : own.text, source))
               published.add(tokens.ahead(channel, key))
               if (own) copied.add(value)
             }
@@ -375,7 +404,7 @@ function autofluid(options) {
           const suffix = both && width !== BASE ? `-${width.axis}` : ''
           nodes.push({ prop, channel, suffix, from: width.raw ?? '', source })
           used.set(channel, true)
-          const swaps = live.slice(1).filter(({ text }, i) => text !== live[i].text)
+          const swaps = whole ? [] : live.slice(1).filter(({ text }, i) => text !== live[i].text)
           additions.push({ rule, fluid, node, nodes, swaps, channel, source })
         }
       }
@@ -396,13 +425,17 @@ function autofluid(options) {
           for (const channel of channelsOf.get(entry.prop) ?? []) {
             if (!used.has(channel)) continue
             const { source } = entry.node
+            const { alone, until } = offerOf(entry.node, channel)
+            const whole = entry.whole?.channel && used.has(entry.whole.channel) ? entry.whole.channel : null
+            const wholeAlone = whole && offerOf(entry.node, whole).alone
             const value = () => {
+              if (whole && wholeAlone) return `var(${tokens.ahead(whole, width.key)})`
+              if (whole && !alone) return `var(${tokens.next(whole, axis)})`
               const [step] = entry.steps
               if (step) copied.add(entry.value)
               return publish(entry, step?.vars ?? entry.vars, step?.text)
             }
             const nodes = []
-            const { alone, until } = offerOf(entry.node, channel)
             if (alone) {
               // A wall is a next size like the one now: the line is flat.
               nodes.push(decl(tokens.ahead(channel, width.key), channel === entry.channel ? value() : `var(${tokens.now(channel)})`, source))
@@ -410,7 +443,7 @@ function autofluid(options) {
               const further = [...own(channel, axis).values()].filter((step) => step.px >= width.px)
               if (channel === entry.channel) {
                 nodes.push(decl(tokens.next(channel, axis), value(), source))
-                nodes.push(decl(tokens.at(channel, axis), width.raw, source))
+                nodes.push(decl(tokens.at(channel, axis), whole && !wholeAlone ? `var(${tokens.at(whole, axis)})` : width.raw, source))
               } else {
                 // With both axes in play, a wall still says that the viewport
                 // is the one to follow.

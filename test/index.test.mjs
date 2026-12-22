@@ -532,12 +532,31 @@ test('with borders opted in, splits border widths into their sides and axes', as
   const css = `.border-2 { border-width: 2px } .border-\\[1px_2px\\] { border-width: 1px 2px } .border-x-2 { border-inline-width: 2px 4px }
     @media (width >= 48rem) { .md\\:border-8 { border-width: 8px } .md\\:border-y-4 { border-block-width: 4px } .md\\:border-s-4 { border-inline-start-width: 4px } }`
   const out = await run(css, { include: 'borders' })
-  assert.deepEqual(inside(out, '.border-2'), ['border-width: 2px; --fl-border: 2px; border-width: --fl-border()'])
+  assert.deepEqual(inside(out, '.border-2'), ['border-width: 2px; --fl-border: 2px; border-width: --fl-border(); --fl-border-y: var(--fl-border); border-block-width: --fl-border-y()'])
   // only the longhands with a responsive value anywhere are taken over; the
   // declaration as written still says the rest
-  assert.deepEqual(inside(out, '.border-\\[1px_2px\\]'), ['border-width: 1px 2px; --fl-border-y: 1px; border-block-width: --fl-border-y()'])
+  assert.deepEqual(inside(out, '.border-\\[1px_2px\\]'), ['border-width: 1px 2px; --fl-border-y: 1px; border-block-width: --fl-border-y(); --fl-border-x: 2px; border-inline-width: --fl-border-x()'])
   assert.deepEqual(inside(out, '.border-x-2'), ['border-inline-width: 2px 4px; --fl-border-s: 2px; border-inline-start-width: --fl-border-s()'])
   assert.deepEqual(next(out, '.md\\:border-y-4'), ['--fl-border-y-next: 4px'])
+})
+
+test('a shorthand speaks for its axes, where one of them changes further up', async () => {
+  const css = `.p-4 { padding: 1rem } .px-2 { padding-inline: .5rem } .pt-2 { padding-top: .5rem }
+    @media (width >= 48rem) { .md\\:p-8 { padding: 2rem } .md\\:px-8 { padding-inline: 2rem } .md\\:p-auto { padding: inherit } }`
+  const out = await run(css)
+  assert.deepEqual(inside(out, '.p-4'), ['padding: 1rem; --fl-p: 1rem; padding: --fl-p(); --fl-px: var(--fl-p); padding-inline: --fl-px()'])
+  assert.deepEqual(inside(out, '.px-2'), ['padding-inline: .5rem; --fl-px: .5rem; padding-inline: --fl-px()'])
+  // its own size goes to the axis the build sets, a wall too; sides step
+  assert.deepEqual(next(out, '.md\\:p-8'), ['--fl-p-next: 2rem', '--fl-px-next: var(--fl-p-next)'])
+  assert.deepEqual(next(out, '.md\\:p-auto'), ['--fl-p-next: initial', '--fl-px-next: initial'])
+  assert.deepEqual(inside(out, '.pt-2'), ['padding-top: .5rem'])
+  assert.doesNotMatch(out, /padding-block/)
+})
+
+test('a shorthand has nothing to say for an axis that never changes', async () => {
+  const out = await run('.gap-4 { gap: 1rem } .gap-x-2 { column-gap: .5rem } @media (width >= 48rem) { .md\\:w-8 { width: 2rem } }')
+  assert.deepEqual(inside(out, '.gap-4'), ['gap: 1rem'])
+  assert.deepEqual(inside(out, '.gap-x-2'), ['column-gap: .5rem'])
 })
 
 test('with transforms and opacity opted in, interpolates Tailwind transform variables, rotate angles and opacity', async () => {
