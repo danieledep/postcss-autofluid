@@ -508,7 +508,7 @@ const AXES = {
 const SIZES = {
   mt: ['marginTop', -40, 160, 'auto'], pt: ['paddingTop', 0, 160], w: ['width', 20, 400, 'full'], text: ['fontSize', 8, 90],
   rounded: ['borderTopLeftRadius', 0, 60, 'full'], 'gap-y': ['rowGap', 1, 90], tracking: ['letterSpacing', 1, 9],
-  'p px': ['paddingLeft', 0, 160], 'my m': ['marginTop', -40, 160, 'auto'], 'gap gap-x': ['columnGap', 1, 90],
+  'p px pl': ['paddingLeft', 0, 160], 'rounded rounded-t rounded-tl': ['borderTopLeftRadius', 0, 60, 'full'], 'my m': ['marginTop', -40, 160, 'auto'], 'gap gap-x': ['columnGap', 1, 90],
 }
 
 for (const optimize of [false, true]) for (const [axis, starts] of Object.entries(AXES)) test(`random sizes sit on the line at every width of the ${axis} (${optimize ? 'optimized' : 'dev'} output)`, { skip: !(playwright && tailwind) && !process.env.BROWSER_TEST && 'playwright or @tailwindcss/postcss not installed' }, async () => {

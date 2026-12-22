@@ -76,16 +76,18 @@ assembles whatever co-occurs on an element.
   since every value was still right at every breakpoint. A wall with a token of
   its own is `var(--fl-mt)`: a line towards the size now is flat. All of this
   takes the saving from 36% to 31%, on builds that have such rules.
-- A shorthand also speaks for its two axes (`AXES` in `lib/values.js`), so
-  `p-4 md:px-8` and `px-4 md:p-8` scale. A shorthand rule gets a second token
-  and call per axis, but only for an axis the build sets somewhere and
-  changes further up. The token points at the shorthand's own (`--fl-px:
-  var(--fl-p)`, `--fl-px-next: var(--fl-p-next)`), which makes the text the
-  same in every rule: repeating the value cost 45% more gzipped. Offers
-  of the axis itself come later at the same width and win, as in Tailwind.
-  Measured over 0.5.6 on five builds, gzip: 31% smaller without this, 24%
-  with the axes, 2% with every side and corner too (all three were right in
-  random tests, so it is only a matter of size).
+- A shorthand also speaks for its axes, sides and corners (`LONGHANDS` in
+  `lib/values.js`), so `p-4 md:px-8`, `pt-2 md:p-8` and `rounded-md
+  md:rounded-t-xl` scale. Dan chose this over axes only, knowing the size.
+  Its rule gets a token and call per longhand, but only for one the build
+  sets somewhere and changes further up. The token points at the shorthand's
+  own (`--fl-px: var(--fl-p)`, `--fl-px-next: var(--fl-p-next)`), which makes
+  the text the same in every rule: repeating the value cost 45% more gzipped.
+  Offers of the longhand itself come later at the same width and win, as in
+  Tailwind. `showing()` leaves out calls that later ones cover: `padding`
+  under both axes, an axis under both sides or ends, ends under both sides.
+  Measured over 0.5.6 on five builds, gzip: 31% smaller without any of this,
+  24% with the axes alone, 5% with everything (2% before `showing()`).
 - One shared `@function --fl_<hash>(--now, --from, --next, --at)` for the math
   and one `--fl_<hash>-<name>()` per property. The hash is of the text of all
   of them, so stylesheets with the same functions share names and any others
@@ -411,10 +413,10 @@ smallest breakpoint (wrong only below both widths); a two-value shorthand
 split into logical axes under a vertical writing mode (splitting into
 sides would stop `p-[1rem_2rem] md:py-8` from interpolating).
 
-A shorthand and a single side or corner are separate properties to the plugin,
-so a line never runs from one to the other: `p-4 md:pt-8` steps at md, and
-`p-4 md:p-8 md:pt-2` grows to 2rem on top and then drops to 0.5rem. Right at
-every breakpoint. The same goes for a size that ends (`w-64 md:max-lg:w-80
+Logical ends and physical sides are separate properties to the plugin, since
+only the browser knows which is which: `pl-4 md:ps-8` steps, and so does `p-4
+md:ps-8` in a build that changes `padding-left` somewhere, where the call for
+the side wins. Right at every breakpoint. The same goes for a size that ends (`w-64 md:max-lg:w-80
 xl:w-96`): from lg the element is back on the line from `w-64` to `xl:w-96`,
 where Tailwind shows 16rem. A range variant also clears offers for
 breakpoints above its own end, which can make its line aim one further.

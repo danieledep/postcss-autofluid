@@ -45,7 +45,7 @@
 const { NAME, normalize } = require('./lib/options.js')
 const {
   ZERO, NUMBER_PROPS, RATIO_PROPS, WEIGHT_PROPS, PERCENT, ANGLE_PROPS, ANGLE_UNITS,
-  components, axesOf, resolve, interpolable, numeric, ratio,
+  components, longhands, showing, resolve, interpolable, numeric, ratio,
 } = require('./lib/values.js')
 const { UTILITY, SWITCH, MIN_WIDTH, BASE, contextOf } = require('./lib/context.js')
 const { namer } = require('./lib/names.js')
@@ -194,11 +194,11 @@ function autofluid(options) {
         }
       })
 
-      // A shorthand also speaks for its axes: `p-4 md:px-8` has a size for the
-      // inline padding at both ends, and so has `px-4 md:p-8`. So it is read
-      // as if it held them too, but only those the build sets somewhere
-      // (`written`), and as a size now only where one of them changes further
-      // up (`changes`); elsewhere its own line is theirs.
+      // A shorthand also speaks for its longhands: `p-4 md:px-8` has a size for
+      // the inline padding at both ends, and so has `pt-2 md:p-8` for the top.
+      // So it is read as if it held them too, but only those the build sets
+      // somewhere (`written`), and as a size now only where one of them changes
+      // further up (`changes`); elsewhere its own line is theirs.
       const written = new Set()
       const changes = new Map()
       for (const { width, decls } of found) {
@@ -213,7 +213,7 @@ function autofluid(options) {
       }
       for (const entry of found) {
         const { width } = entry
-        entry.decls = entry.decls.flatMap((one) => [one, ...axesOf(one.prop).filter((prop) => written.has(prop)).flatMap((prop) => {
+        entry.decls = entry.decls.flatMap((one) => [one, ...longhands(one.prop).filter((prop) => written.has(prop)).flatMap((prop) => {
           const now = (width === BASE ? ['vw', 'cq'] : [width.axis]).some((axis) => (changes.get(`${prop} ${axis}`) ?? 0) > width.px)
           if (!now && width === BASE) return []
           const channel = one.channel === one.prop ? prop : null
@@ -311,7 +311,8 @@ function autofluid(options) {
       // ── The size now, inside the rule that sets it ────────────────────────
       // A rule needs the function only when there is something further up to
       // head for. The rest already say all there is to say.
-      const used = new Map()
+      const used = new Set()
+      const called = new Set()
       const published = new Set()
       const copied = new Set()
       const additions = []
@@ -367,9 +368,19 @@ function autofluid(options) {
       const own = (channel, axis) => new Map([...(axis === 'vw' ? ahead.get(channel) ?? [] : []), ...(early.get(`${channel} ${axis}`) ?? [])])
 
       for (const { width, fluid, decls, rule } of found) {
+        // A shorthand that its longhands say all of needs no call of its own.
+        const parts = new Map()
+        for (const entry of decls) {
+          if (!takes({ width, fluid }, entry)) continue
+          const whole = entry.whole ?? entry
+          parts.set(whole, [...(parts.get(whole) ?? []), entry.prop])
+        }
+        for (const [whole, props] of parts) parts.set(whole, showing(props))
         for (const entry of decls) {
           const { node, prop, value, vars, channel, steps } = entry
           if (!takes({ width, fluid }, entry)) continue
+          const shows = parts.get(entry.whole ?? entry).has(prop)
+          if (entry.whole && !shows) continue
           const viewport = width.axis !== 'cq'
           const { source } = node
 
@@ -402,8 +413,9 @@ function autofluid(options) {
 
           const both = speaks(channel, 'vw') && speaks(channel, 'cq')
           const suffix = both && width !== BASE ? `-${width.axis}` : ''
-          nodes.push({ prop, channel, suffix, from: width.raw ?? '', source })
-          used.set(channel, true)
+          nodes.push(shows && { prop, channel, suffix, from: width.raw ?? '', source })
+          used.add(channel)
+          if (shows) called.add(channel)
           const swaps = whole ? [] : live.slice(1).filter(({ text }, i) => text !== live[i].text)
           additions.push({ rule, fluid, node, nodes, swaps, channel, source })
         }
@@ -467,7 +479,7 @@ function autofluid(options) {
 
       // ── The functions ─────────────────────────────────────────────────────
       const { fn, nodes: functions } = interpolator({
-        channels: [...used.keys()].map((channel) => ({
+        channels: [...called].map((channel) => ({
           name: slug(channel),
           now: tokens.now(channel),
           ...Object.fromEntries(['vw', 'cq'].filter((axis) => speaks(channel, axis)).map((axis) => [axis, {
@@ -547,11 +559,14 @@ function autofluid(options) {
       for (const [rule, { twin }] of copies) rule.after(twin)
       const last = new Map()
       for (const { rule, node, nodes, swaps, channel, source } of placed) {
-        const { prop, suffix, from } = nodes.pop()
-        const call = decl(prop, `${fn}-${slug(channel)}${suffix}(${from})`, source)
-        // A custom property takes any value, so nothing drops this one for a
-        // browser that cannot read it (`--tw-translate-x`).
-        nodes.push(prop.startsWith('--') ? new AtRule({ name: 'supports', params: `(top: ${probe})`, nodes: [call], source }) : call)
+        const made = nodes.pop()
+        if (made) {
+          const { prop, suffix, from } = made
+          const call = decl(prop, `${fn}-${slug(channel)}${suffix}(${from})`, source)
+          // A custom property takes any value, so nothing drops this one for a
+          // browser that cannot read it (`--tw-translate-x`).
+          nodes.push(prop.startsWith('--') ? new AtRule({ name: 'supports', params: `(top: ${probe})`, nodes: [call], source }) : call)
+        }
         // The parts of a split shorthand all follow their one declaration.
         const after = last.get(node) ?? node
         after.after(nodes)
