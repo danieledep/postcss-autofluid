@@ -6,6 +6,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-23
+
 ### Changed
 - The generated CSS is a little smaller: on five real builds it adds 5% less
   after gzip, though it now scales more (see below), and the browser spends
@@ -310,7 +312,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Initial release: responsive Tailwind utilities become fluid by appending
   twins that feed a shared `@function` interpolator inside `@supports`.
 
-[Unreleased]: https://github.com/danieledep/postcss-autofluid/compare/v0.5.6...HEAD
+[Unreleased]: https://github.com/danieledep/postcss-autofluid/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/danieledep/postcss-autofluid/compare/v0.5.6...v0.6.0
 [0.5.6]: https://github.com/danieledep/postcss-autofluid/compare/v0.5.5...v0.5.6
 [0.5.5]: https://github.com/danieledep/postcss-autofluid/compare/v0.5.4...v0.5.5
 [0.5.4]: https://github.com/danieledep/postcss-autofluid/compare/v0.5.3...v0.5.4
