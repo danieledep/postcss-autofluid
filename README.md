@@ -2,8 +2,6 @@
 
 Responsive sizes scale smoothly between your breakpoints, with no changes to your markup.
 
-![The playground page shrinking from 1280px to 360px while its heading, gaps and padding scale smoothly](https://raw.githubusercontent.com/danieledep/postcss-autofluid/main/.github/autofluid-demo.gif)
-
 ```html
 <h1 class="text-2xl md:text-4xl xl:text-6xl">  <!-- 24px → 36px → 60px, smoothly -->
 ```
